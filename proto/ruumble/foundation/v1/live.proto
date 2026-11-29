@@ -5,6 +5,7 @@ syntax = "proto3";
 package ruumble.foundation.v1;
 
 import "ruumble/foundation/v1/common.proto";
+import "ruumble/foundation/v1/taskboard.proto";
 
 service LiveService {
   // A snapshot first, then changes, filtered for the actor. Talking only reaches those who can hear (ADR-0005).
@@ -24,6 +25,9 @@ message WatchResponse {
     BoardChanged board_changed = 3;
     Talking talking = 4;
     Delivery delivery = 5;
+    // To everyone who may enter the channel, the actor included (ADR-0033 in the server).
+    TaskEvent task_event = 6;
+    EquipmentChanged equipment_changed = 7;
   }
 }
 
@@ -32,6 +36,11 @@ message Snapshot {}
 
 // Something on the board of this room changed; content is fetched with BoardService.ListPosts.
 message BoardChanged {
+  uint32 channel_id = 1;
+}
+
+// The equipment of a channel changed; read it with EquipmentService.ListEquipment.
+message EquipmentChanged {
   uint32 channel_id = 1;
 }
 

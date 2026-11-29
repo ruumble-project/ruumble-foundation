@@ -7,4 +7,4 @@ Copies of the protocol definitions from `spec/protocol/` in `ruumble-project/ruu
 |---|---|
 | `mumble/` | Mumble's own definitions, unchanged, under Mumble's license (`mumble/LICENSE`) |
 | `ruumble/node/v1/` | The interconnect between nodes (ADR-0032) |
-| `ruumble/foundation/v1/` | The foundation API (ADR-0031); here only what the interconnect imports |
+| `ruumble/foundation/v1/` | The foundation API (ADR-0031); here only what the interconnect imports (live state, which names board and task board types) |

@@ -1,0 +1,167 @@
+// The board of each room (ADR-0011), owned by the foundation since ADR-0031. Draft: derived from
+// server/bridge/src/board/store.ts; care (pruning, moving and removing rooms) and settings follow in their own files.
+syntax = "proto3";
+
+package ruumble.foundation.v1;
+
+import "ruumble/foundation/v1/common.proto";
+
+service BoardService {
+  // Reads, served by the local node.
+  rpc ListPosts(ListPostsRequest) returns (ListPostsResponse);
+  rpc GetPost(GetPostRequest) returns (GetPostResponse);
+  // Commands, applied through Raft; each checks the actor's permission in the post's room.
+  rpc CreatePost(CreatePostRequest) returns (CreatePostResponse);
+  rpc UpdatePost(UpdatePostRequest) returns (UpdatePostResponse);
+  rpc DeletePost(DeletePostRequest) returns (DeletePostResponse);
+  rpc PinPost(PinPostRequest) returns (PinPostResponse);
+  rpc UnpinPost(UnpinPostRequest) returns (UnpinPostResponse);
+  rpc React(ReactRequest) returns (ReactResponse);
+}
+
+enum PostKind {
+  POST_KIND_UNSPECIFIED = 0;
+  POST_KIND_TEXT = 1;
+  POST_KIND_CODE = 2;
+  POST_KIND_IMAGE = 3;
+  POST_KIND_FILE = 4;
+}
+
+enum ReactionKind {
+  REACTION_KIND_UNSPECIFIED = 0;
+  // The set of reactions follows the web UI; kept open until the store's reactions are mapped.
+}
+
+message Person {
+  string cert_hash = 1;
+  // Name at the time of the action, as shown on the board.
+  string name = 2;
+}
+
+message Attachment {
+  // Content hash of the file in the BlobService.
+  string blob_hash = 1;
+  string mime = 2;
+  uint64 size = 3;
+  uint32 width = 4;
+  uint32 height = 5;
+}
+
+message Reaction {
+  ReactionKind kind = 1;
+  repeated Person people = 2;
+}
+
+message Post {
+  string id = 1;
+  uint32 channel_id = 2;
+  PostKind kind = 3;
+  string text = 4;
+  // Language of a code post.
+  string language = 5;
+  Attachment attachment = 6;
+  Person author = 7;
+  // Unix time in milliseconds.
+  int64 created_at = 8;
+  int64 edited_at = 9;
+  Person editor = 10;
+  repeated Reaction reactions = 11;
+}
+
+message Pin {
+  string post_id = 1;
+  string title = 2;
+  Person pinned_by = 3;
+  int64 pinned_at = 4;
+}
+
+message ListPostsRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+}
+
+message ListPostsResponse {
+  repeated Post posts = 1;
+  Pin pin = 2;
+  Position position = 3;
+}
+
+message GetPostRequest {
+  Actor actor = 1;
+  string id = 2;
+}
+
+message GetPostResponse {
+  Post post = 1;
+  Position position = 2;
+}
+
+message CreatePostRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+  PostKind kind = 3;
+  string text = 4;
+  string language = 5;
+  // Set for image and file posts; the blob is uploaded first.
+  Attachment attachment = 6;
+}
+
+message CreatePostResponse {
+  Post post = 1;
+  Position position = 2;
+}
+
+message UpdatePostRequest {
+  Actor actor = 1;
+  string id = 2;
+  string text = 3;
+  string language = 4;
+}
+
+message UpdatePostResponse {
+  Post post = 1;
+  Position position = 2;
+}
+
+message DeletePostRequest {
+  Actor actor = 1;
+  string id = 2;
+}
+
+message DeletePostResponse {
+  Position position = 1;
+}
+
+message PinPostRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+  string post_id = 3;
+  string title = 4;
+}
+
+message PinPostResponse {
+  Pin pin = 1;
+  Position position = 2;
+}
+
+message UnpinPostRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+}
+
+message UnpinPostResponse {
+  Position position = 1;
+}
+
+message ReactRequest {
+  Actor actor = 1;
+  string post_id = 2;
+  ReactionKind kind = 3;
+  // True adds the actor's reaction, false takes it back.
+  bool on = 4;
+}
+
+message ReactResponse {
+  Post post = 1;
+  Position position = 2;
+}

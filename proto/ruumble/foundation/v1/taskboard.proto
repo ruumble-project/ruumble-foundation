@@ -1,0 +1,197 @@
+// The task board (ADR-0033 in the server), owned by the foundation since ADR-0031. Draft: derived from
+// server/bridge/src/taskboard/ and protocol/src/taskboard.ts.
+//
+// The rules of the actions are the foundation's: commands go through Raft and the foundation decides. The web UI
+// keeps the same rules in TypeScript (applyTaskAction) to show the right buttons; spec/rules/taskboard.json holds the
+// cases both must pass.
+syntax = "proto3";
+
+package ruumble.foundation.v1;
+
+import "ruumble/foundation/v1/board.proto";
+import "ruumble/foundation/v1/common.proto";
+
+service TaskBoardService {
+  // Reads, served by the local node; only channels the actor may enter.
+  rpc ListRequests(ListRequestsRequest) returns (ListRequestsResponse);
+  rpc Summaries(SummariesRequest) returns (SummariesResponse);
+  // Commands, applied through Raft. Asking needs the actor in the room; acting on a request needs Enter.
+  rpc Ask(AskRequest) returns (AskResponse);
+  rpc Act(ActRequest) returns (ActResponse);
+  rpc Thank(ThankRequest) returns (ThankResponse);
+  // Room care: removes every request of a channel; needs Write.
+  rpc ClearRequests(ClearRequestsRequest) returns (ClearRequestsResponse);
+}
+
+enum TaskState {
+  TASK_STATE_UNSPECIFIED = 0;
+  // Needs help.
+  TASK_STATE_OPEN = 1;
+  // Someone took it on.
+  TASK_STATE_HELPING = 2;
+  // Helped or solved.
+  TASK_STATE_DONE = 3;
+}
+
+enum TaskAction {
+  TASK_ACTION_UNSPECIFIED = 0;
+  TASK_ACTION_PLUS = 1;
+  TASK_ACTION_UNPLUS = 2;
+  TASK_ACTION_TAKE = 3;
+  TASK_ACTION_BACK = 4;
+  TASK_ACTION_DONE = 5;
+  TASK_ACTION_SOLVED = 6;
+  TASK_ACTION_REOPEN = 7;
+}
+
+enum TaskEventKind {
+  TASK_EVENT_KIND_UNSPECIFIED = 0;
+  TASK_EVENT_KIND_ASKED = 1;
+  TASK_EVENT_KIND_PLUS = 2;
+  TASK_EVENT_KIND_TAKEN = 3;
+  TASK_EVENT_KIND_BACK = 4;
+  TASK_EVENT_KIND_DONE = 5;
+  TASK_EVENT_KIND_SOLVED = 6;
+  TASK_EVENT_KIND_REOPENED = 7;
+  TASK_EVENT_KIND_THANKS = 8;
+}
+
+enum ThanksMotif {
+  THANKS_MOTIF_UNSPECIFIED = 0;
+  THANKS_MOTIF_COFFEE = 1;
+  THANKS_MOTIF_CAKE = 2;
+  THANKS_MOTIF_ROCKET = 3;
+  THANKS_MOTIF_TROPHY = 4;
+  THANKS_MOTIF_FLOWERS = 5;
+  THANKS_MOTIF_HIGH_FIVE = 6;
+  THANKS_MOTIF_LIFEBUOY = 7;
+  THANKS_MOTIF_STAR = 8;
+}
+
+message Thanks {
+  ThanksMotif motif = 1;
+  // At most 140 characters.
+  string text = 2;
+  int64 at_unix_ms = 3;
+}
+
+message TaskRequest {
+  string id = 1;
+  uint32 channel_id = 2;
+  // One line, at most 280 characters.
+  string text = 3;
+  // Chips: needed until this time of day ("HH:MM"), a quick call, someone to have a look.
+  string until = 4;
+  bool talk = 5;
+  bool look = 6;
+  // People by certificate hash and their name at the time; the service shows them by the snapshot's person id.
+  Person asker = 7;
+  // A request to someone in particular (@name); everyone else may still help.
+  Person target = 8;
+  // While helping and once done; unset when the asker solved it themselves.
+  Person helper = 9;
+  repeated Person plus = 10;
+  TaskState state = 11;
+  int64 created_at_unix_ms = 12;
+  int64 changed_at_unix_ms = 13;
+  int64 done_at_unix_ms = 14;
+  bool self_solved = 15;
+  Thanks thanks = 16;
+}
+
+// What the floor plan shows of one channel's task board.
+message TaskBoardSummary {
+  uint32 channel_id = 1;
+  // Requests waiting for help, not taken yet.
+  uint32 open = 2;
+  // Creation times of the oldest and newest of them; 0 without.
+  int64 oldest_unix_ms = 3;
+  int64 newest_unix_ms = 4;
+  // Certificate hashes of the people asking and of those helping right now.
+  repeated string asking = 5;
+  repeated string helping = 6;
+}
+
+// What happened on a task board; streamed on LiveService.Watch to everyone who may enter the channel.
+message TaskEvent {
+  TaskEventKind kind = 1;
+  uint32 channel_id = 2;
+  string request_id = 3;
+  Person by = 4;
+  string text = 5;
+  Person asker = 6;
+  Person target = 7;
+  Person helper = 8;
+  // People affected after a +1: the asker and everyone who said +1.
+  uint32 affected = 9;
+  Thanks thanks = 10;
+  int64 at_unix_ms = 11;
+}
+
+message ListRequestsRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+}
+
+message ListRequestsResponse {
+  Position position = 1;
+  repeated TaskRequest requests = 2;
+}
+
+message SummariesRequest {
+  Actor actor = 1;
+}
+
+message SummariesResponse {
+  Position position = 1;
+  repeated TaskBoardSummary summaries = 2;
+}
+
+message AskRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+  string text = 3;
+  string until = 4;
+  bool talk = 5;
+  bool look = 6;
+  // Certificate hash of the person asked in particular, if any.
+  string target_cert_hash = 7;
+}
+
+message AskResponse {
+  Position position = 1;
+  TaskRequest request = 2;
+}
+
+message ActRequest {
+  Actor actor = 1;
+  string request_id = 2;
+  TaskAction action = 3;
+}
+
+message ActResponse {
+  Position position = 1;
+  TaskRequest request = 2;
+}
+
+message ThankRequest {
+  Actor actor = 1;
+  string request_id = 2;
+  ThanksMotif motif = 3;
+  string text = 4;
+}
+
+message ThankResponse {
+  Position position = 1;
+  TaskRequest request = 2;
+}
+
+message ClearRequestsRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+}
+
+message ClearRequestsResponse {
+  Position position = 1;
+  uint32 removed = 2;
+}
