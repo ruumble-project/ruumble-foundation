@@ -41,11 +41,12 @@ func (c *cuttable) ReadFrom(b []byte) (int, net.Addr, error) {
 
 // recorder is a Handler that keeps what it was told.
 type recorder struct {
-	mu     sync.Mutex
-	syncs  int
-	downs  int
-	sess   map[uint32]*nodev1.Session
-	voices int
+	mu       sync.Mutex
+	syncs    int
+	downs    int
+	sess     map[uint32]*nodev1.Session
+	voices   int
+	majority []bool
 }
 
 func (r *recorder) PeerSync(node uint32, s *nodev1.Sync) {
@@ -75,6 +76,12 @@ func (r *recorder) PeerVoice(uint32, *nodev1.Voice) {
 	defer r.mu.Unlock()
 	r.voices++
 }
+func (r *recorder) Majority(has bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.majority = append(r.majority, has)
+}
+
 func (r *recorder) PeerDown(uint32) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -216,5 +223,26 @@ func TestWrongPinRejectedAtStart(t *testing.T) {
 	_, err := New(Config{Cluster: "test", Self: 1, Nodes: []Peer{{Number: 1, Name: "n1", Addr: "x", Pin: "00"}}, Cert: cert}, pc)
 	if err == nil {
 		t.Fatal("a node key that does not match its pin was accepted")
+	}
+}
+
+func TestMajorityLostAndRegained(t *testing.T) {
+	a, b := pair(t)
+	// Two nodes: each needs the other for a majority.
+	last := func(r *recorder) (bool, int) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if len(r.majority) == 0 {
+			return false, 0
+		}
+		return r.majority[len(r.majority)-1], len(r.majority)
+	}
+	waitFor(t, "majority", func() bool { has, _ := last(a.rec); return has })
+	a.pc.cut.Store(true)
+	waitFor(t, "majority lost", func() bool { has, n := last(a.rec); return !has && n >= 3 })
+	a.pc.cut.Store(false)
+	waitFor(t, "majority regained", func() bool { has, _ := last(a.rec); return has })
+	if !b.m.HasMajority() {
+		t.Error("b has no majority after healing")
 	}
 }

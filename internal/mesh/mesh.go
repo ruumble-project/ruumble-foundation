@@ -91,6 +91,9 @@ type Handler interface {
 	// PeerDown says the connection to node is gone. What it announced stays until the handler gives it up or the
 	// next PeerSync replaces it.
 	PeerDown(node uint32)
+	// Majority says whether this node, with the peers it is connected to, is more than half of the cluster. It is
+	// called once at the start and on every change; a node without a majority sends its clients away (ADR-0032).
+	Majority(has bool)
 }
 
 // Mesh is this node's side of the interconnect.
@@ -110,6 +113,7 @@ type Mesh struct {
 	links  map[uint32]*link
 
 	tooLarge atomic.Uint64
+	changed  chan struct{} // a link came or went; see watchMajority
 }
 
 // PinOf is the pin of a certificate: the SHA-256 of its public key, hex encoded.
@@ -130,13 +134,14 @@ func New(cfg Config, pc net.PacketConn) (*Mesh, error) {
 		cfg.Log = slog.Default()
 	}
 	m := &Mesh{
-		cfg:    cfg,
-		log:    cfg.Log,
-		nodes:  map[uint32]Peer{},
-		pins:   map[string]Peer{},
-		local:  map[uint32]*nodev1.Session{},
-		status: nodev1.NodeState_NODE_STATE_SERVING,
-		links:  map[uint32]*link{},
+		cfg:     cfg,
+		log:     cfg.Log,
+		nodes:   map[uint32]Peer{},
+		pins:    map[string]Peer{},
+		local:   map[uint32]*nodev1.Session{},
+		status:  nodev1.NodeState_NODE_STATE_SERVING,
+		links:   map[uint32]*link{},
+		changed: make(chan struct{}, 1),
 	}
 	for _, p := range cfg.Nodes {
 		if p.Number < 1 || p.Number > 255 {
@@ -182,6 +187,7 @@ func (m *Mesh) Run(ctx context.Context, h Handler) error {
 		return err
 	}
 	var wg sync.WaitGroup
+	go m.watchMajority(ctx, h)
 	for _, p := range m.nodes {
 		if p.Number > m.self.Number {
 			wg.Add(1)
@@ -390,6 +396,7 @@ func (m *Mesh) run(ctx context.Context, conn *quic.Conn, p Peer, dialer bool, h 
 	}
 	l.send(&nodev1.ControlFrame{Frame: &nodev1.ControlFrame_Sync{Sync: snap}})
 	m.mu.Unlock()
+	m.linksChanged()
 	m.log.Info("peer connected", "peer", p.Name, "build", theirs.Build, "minor", theirs.Minor, "addr", conn.RemoteAddr())
 
 	go m.write(l, st)
@@ -407,6 +414,44 @@ func (m *Mesh) run(ctx context.Context, conn *quic.Conn, p Peer, dialer bool, h 
 	if current {
 		m.log.Info("peer lost", "peer", p.Name)
 		h.PeerDown(p.Number)
+		m.linksChanged()
+	}
+}
+
+func (m *Mesh) linksChanged() {
+	select {
+	case m.changed <- struct{}{}:
+	default:
+	}
+}
+
+// HasMajority says whether this node and its connected peers are more than half of the cluster.
+func (m *Mesh) HasMajority() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return 2*(len(m.links)+1) > len(m.nodes)
+}
+
+// watchMajority tells the handler whenever the majority is won or lost, from one goroutine, so the calls come in
+// the order the changes happened.
+func (m *Mesh) watchMajority(ctx context.Context, h Handler) {
+	has := m.HasMajority()
+	h.Majority(has)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-m.changed:
+		}
+		if now := m.HasMajority(); now != has {
+			has = now
+			if has {
+				m.log.Info("majority regained", "peers", len(m.Peers()))
+			} else {
+				m.log.Warn("majority lost: sending clients away", "peers", len(m.Peers()))
+			}
+			h.Majority(has)
+		}
 	}
 }
 

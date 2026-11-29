@@ -223,6 +223,32 @@ func (s *Server) PeerDown(node uint32) {
 	s.grace[node] = t
 }
 
+// Majority is told by the mesh whether this node sees a majority of the cluster. Without one the node sends its
+// clients away, so they reconnect to a node that has one, and takes no new clients until it is back in the
+// majority (ADR-0032, an interim rule until Raft decides it). The connections are closed, not kicked, so Mumble
+// clients reconnect on their own.
+func (s *Server) Majority(has bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.minority = !has
+	if has {
+		return
+	}
+	for _, u := range s.users {
+		u.close()
+	}
+	if len(s.users) > 0 {
+		s.log.Warn("no majority: clients sent away", "clients", len(s.users))
+	}
+}
+
+// Minority says whether the node is outside the majority and takes no clients.
+func (s *Server) Minority() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.minority
+}
+
 // PeerVoice delivers a frame forwarded by node to the local clients its route reaches.
 func (s *Server) PeerVoice(node uint32, v *nodev1.Voice) {
 	var a mumbleudp.Audio

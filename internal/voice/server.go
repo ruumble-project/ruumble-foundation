@@ -81,6 +81,8 @@ type Server struct {
 	remote  map[uint32]*remote
 	grace   map[uint32]*time.Timer
 	seen    seen
+	// minority is set while the node sees no majority of the cluster: it takes no clients (ADR-0032).
+	minority bool
 }
 
 // New makes a server; Serve starts it.
@@ -105,6 +107,8 @@ func New(cfg Config) *Server {
 		users:   map[uint32]*user{},
 		remote:  map[uint32]*remote{},
 		grace:   map[uint32]*time.Timer{},
+		// In a cluster the node takes clients once the mesh reports a majority.
+		minority: cfg.Mesh != nil,
 	}
 }
 
@@ -306,12 +310,24 @@ func (s *Server) reject(u *user, t mumbleproto.Reject_RejectType, reason string)
 func (s *Server) join(u *user) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.minority {
+		s.reject(u, mumbleproto.Reject_None, "This node is cut off from the rest of the cluster. Please connect to another one.")
+		return false
+	}
 	taken := false
 	for _, o := range s.users {
 		taken = taken || o.name == u.name
 	}
-	for _, r := range s.remote {
-		taken = taken || r.s.Name == u.name
+	for id, r := range s.remote {
+		if r.s.Name != u.name {
+			continue
+		}
+		// The same person coming back here after their node was lost: the entry left from there is stale.
+		if u.certHash != "" && r.s.CertHash == u.certHash && s.grace[r.node] != nil {
+			s.dropRemote(id)
+			continue
+		}
+		taken = true
 	}
 	if taken {
 		s.reject(u, mumbleproto.Reject_UsernameInUse, "That user name is already in use.")

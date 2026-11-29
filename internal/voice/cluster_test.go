@@ -82,6 +82,10 @@ func cluster(t *testing.T, n int) []*node {
 		go srv.Serve(ctx, ln)
 		nodes = append(nodes, &node{srv: srv, addr: ln.Addr().String(), stop: cancel})
 	}
+	// A node takes clients only once it sees a majority.
+	for _, nd := range nodes {
+		eventually(t, "a majority", func() bool { return !nd.srv.Minority() })
+	}
 	return nodes
 }
 
@@ -201,7 +205,8 @@ func TestSelfMuteCrossesNodes(t *testing.T) {
 }
 
 func TestLostPeerUsersRemovedAfterGrace(t *testing.T) {
-	nodes := cluster(t, 2)
+	// Three nodes, so the two left keep their majority.
+	nodes := cluster(t, 3)
 	a, _ := join(t, nodes[0].addr, "alice")
 	_, sb := join(t, nodes[1].addr, "bob")
 	a.userState(sb)
@@ -228,5 +233,29 @@ func TestSeenDropsRepeatsOnly(t *testing.T) {
 	s.forget(1)
 	if !s.first(1, 10) {
 		t.Fatal("frame of a forgotten sender dropped")
+	}
+}
+
+func TestNodeWithoutMajoritySendsClientsAway(t *testing.T) {
+	nodes := cluster(t, 3)
+	a, _ := join(t, nodes[0].addr, "alice")
+	// Node 1 loses both peers: it is in the minority.
+	nodes[1].stop()
+	nodes[2].stop()
+	a.conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	for {
+		if _, _, err := wire.Read(a.conn); err != nil {
+			break // the node closed the connection
+		}
+	}
+	if !nodes[0].srv.Minority() {
+		t.Fatal("node 1 still thinks it has a majority")
+	}
+	c := dial(t, nodes[0].addr)
+	c.hello(1<<48|6<<32, "carol")
+	var r mumbleproto.Reject
+	proto.Unmarshal(c.until(wire.TypeReject), &r)
+	if r.GetReason() == "" {
+		t.Error("a node without majority took a client")
 	}
 }

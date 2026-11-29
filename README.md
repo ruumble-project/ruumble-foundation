@@ -44,7 +44,9 @@ foundation -cluster cluster.json -node 1 -node-cert fsn1.pem -node-key fsn1.key
 ```
 
 The interconnect listens on UDP at the port of the node's own `addr` (or `-mesh-listen`); only the nodes need to
-reach it. The node with the lower number dials. Node keys are trusted by their pin, not by a certificate authority,
+reach it. A node that sees no majority of the cluster (itself and the peers it is connected to) closes
+its clients' connections and takes none until it is back, so a cluster of three needs two nodes up before anyone can
+connect. The node with the lower number dials. Node keys are trusted by their pin, not by a certificate authority,
 and `keygen` makes them valid for a hundred years.
 
 ## Layout
