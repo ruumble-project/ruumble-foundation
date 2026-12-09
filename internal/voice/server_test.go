@@ -175,6 +175,20 @@ func TestDeafUserHearsNothing(t *testing.T) {
 	}
 }
 
+func TestCryptSetupBeforeServerSync(t *testing.T) {
+	_, addr := start(t)
+	c := dial(t, addr)
+	c.hello(1<<48|6<<32, "alice")
+	var cs mumbleproto.CryptSetup
+	if err := proto.Unmarshal(c.until(wire.TypeCryptSetup), &cs); err != nil {
+		t.Fatal(err)
+	}
+	if len(cs.GetKey()) != 16 || len(cs.GetClientNonce()) != 16 || len(cs.GetServerNonce()) != 16 {
+		t.Errorf("key %d, client nonce %d, server nonce %d bytes; want 16 each", len(cs.GetKey()), len(cs.GetClientNonce()), len(cs.GetServerNonce()))
+	}
+	c.until(wire.TypeServerSync)
+}
+
 func TestOldClientRejected(t *testing.T) {
 	_, addr := start(t)
 	c := dial(t, addr)

@@ -9,6 +9,7 @@ package voice
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha1"
 	"crypto/tls"
 	"encoding/hex"
@@ -336,6 +337,10 @@ func (s *Server) join(u *user) bool {
 	u.session = s.allocate()
 	s.users[u.session] = u
 
+	// Mumble clients send no voice at all, not even through the TCP tunnel, until they hold valid crypto state
+	// for UDP. The node does not speak UDP yet, so it hands out a key it never uses: the client's UDP pings go
+	// unanswered and it talks through the tunnel.
+	u.send(cryptSetup())
 	u.send(&mumbleproto.CodecVersion{Alpha: proto.Int32(-2147483637), Beta: proto.Int32(0), PreferAlpha: proto.Bool(true), Opus: proto.Bool(true)})
 	u.send(&mumbleproto.ChannelState{ChannelId: proto.Uint32(0), Name: proto.String("Root"), Position: proto.Int32(0)})
 	for _, o := range s.users {
@@ -396,6 +401,9 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 		if proto.Unmarshal(body, &st) == nil {
 			s.userState(u, &st)
 		}
+	case wire.TypeCryptSetup:
+		// A client asks for a resync of the UDP nonces; answer with fresh ones, as the key is not used anyway.
+		u.send(&mumbleproto.CryptSetup{ServerNonce: random(16)})
 	case wire.TypePermissionQuery:
 		var q mumbleproto.PermissionQuery
 		if proto.Unmarshal(body, &q) == nil {
@@ -496,4 +504,15 @@ func (s *Server) voice(u *user, packet []byte) {
 		}
 		s.cfg.Mesh.Forward(&nodev1.Voice{Audio: fwd, Route: &nodev1.Voice_ChannelId{ChannelId: channel}})
 	}
+}
+
+// cryptSetup is a key and nonces for OCB2-AES128 over UDP, made fresh for every connection.
+func cryptSetup() *mumbleproto.CryptSetup {
+	return &mumbleproto.CryptSetup{Key: random(16), ClientNonce: random(16), ServerNonce: random(16)}
+}
+
+func random(n int) []byte {
+	b := make([]byte, n)
+	rand.Read(b)
+	return b
 }
