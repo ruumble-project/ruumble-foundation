@@ -60,6 +60,8 @@ type Peer struct {
 	Addr string `json:"addr"`
 	// Pin is the SHA-256 of the node key's public key (SPKI), hex encoded.
 	Pin string `json:"pin"`
+	// Arbiter marks a node that takes no clients and only counts towards the majority; no voice is sent to it.
+	Arbiter bool `json:"arbiter,omitempty"`
 }
 
 // Config sets up a mesh.
@@ -590,8 +592,8 @@ func (m *Mesh) SetStatus(state nodev1.NodeState) {
 	}
 }
 
-// Forward sends a voice frame to every connected peer as a datagram. A frame too large for one is dropped and
-// counted.
+// Forward sends a voice frame to every connected peer but arbiters as a datagram. A frame too large for one is
+// dropped and counted.
 func (m *Mesh) Forward(v *nodev1.Voice) {
 	b, err := proto.Marshal(&nodev1.Datagram{Datagram: &nodev1.Datagram_Voice{Voice: v}})
 	if err != nil {
@@ -600,7 +602,9 @@ func (m *Mesh) Forward(v *nodev1.Voice) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	for _, l := range m.links {
-		m.sendRaw(l, b)
+		if !l.peer.Arbiter {
+			m.sendRaw(l, b)
+		}
 	}
 }
 

@@ -216,6 +216,24 @@ func TestUnknownKeyRefused(t *testing.T) {
 	}
 }
 
+func TestNoVoiceToArbiter(t *testing.T) {
+	a, b := pair(t)
+	waitFor(t, "connected", func() bool { return len(a.m.Peers()) == 1 })
+	// Mark b as an arbiter in a's view, as the cluster file would.
+	a.m.mu.Lock()
+	for _, l := range a.m.links {
+		l.peer.Arbiter = true
+	}
+	a.m.mu.Unlock()
+	a.m.Forward(&nodev1.Voice{Audio: []byte{1}})
+	b.m.Forward(&nodev1.Voice{Audio: []byte{2}})
+	waitFor(t, "voice from the arbiter's side", func() bool { _, _, _, v := a.rec.get(); return v == 1 })
+	time.Sleep(100 * time.Millisecond)
+	if _, _, _, v := b.rec.get(); v != 0 {
+		t.Errorf("the arbiter got %d voice frames", v)
+	}
+}
+
 func TestWrongPinRejectedAtStart(t *testing.T) {
 	cert, _ := certs.SelfSigned("n1")
 	pc, _ := net.ListenPacket("udp", "127.0.0.1:0")

@@ -3,12 +3,16 @@
 //	foundation -listen :64738                                  a node on its own
 //	foundation -cluster cluster.json -node 1 -node-cert n.pem -node-key n.key
 //	                                                           a node of a cluster (ADR-0032)
+//	foundation -cluster cluster.json -node 3 ...                an arbiter, when the cluster file marks node 3 as one
 //	foundation keygen -cert n.pem -key n.key                   make a node key and print its pin
 //	foundation pin n.pem                                       print the pin of a node certificate
 //
 // The cluster file lists every node with its interconnect address and the pin of its node key:
 //
 //	{"cluster": "lab", "nodes": [{"number": 1, "name": "fsn1", "addr": "10.0.0.1:64739", "pin": "..."}, ...]}
+//
+// A node marked "arbiter": true takes no Mumble clients and gets no voice; it only counts towards the majority, so
+// two nodes that serve clients survive the loss of one of them (ADR-0032).
 package main
 
 import (
@@ -92,8 +96,9 @@ func serve() error {
 		Log:     log,
 	}
 	var m *mesh.Mesh
+	arbiter := false
 	if *clusterPath != "" {
-		m, err = startMesh(*clusterPath, uint32(*nodeNumber), *nodeCert, *nodeKey, *meshListen, log)
+		m, arbiter, err = startMesh(*clusterPath, uint32(*nodeNumber), *nodeCert, *nodeKey, *meshListen, log)
 		if err != nil {
 			return err
 		}
@@ -101,15 +106,33 @@ func serve() error {
 		cfg.Mesh = m
 	}
 	srv := voice.New(cfg)
+	meshDone := make(chan struct{})
 	if m != nil {
 		go func() {
+			defer close(meshDone)
 			if err := m.Run(ctx, srv); err != nil {
 				log.Error("interconnect", "err", err)
 				stop()
 			}
 		}()
+	} else {
+		close(meshDone)
 	}
+	// On the way out, let the interconnect close its connections, so the peers know at once instead of after the
+	// peer timeout.
+	defer func() {
+		select {
+		case <-meshDone:
+		case <-time.After(2 * time.Second):
+		}
+	}()
 
+	if arbiter {
+		log.Info("arbiter: no Mumble clients, only the majority", "node", cfg.Node)
+		<-ctx.Done()
+		log.Info("node stopped")
+		return nil
+	}
 	ln, err := net.Listen("tcp", *listen)
 	if err != nil {
 		return err
@@ -122,47 +145,51 @@ func serve() error {
 	return nil
 }
 
-func startMesh(path string, self uint32, certFile, keyFile, listen string, log *slog.Logger) (*mesh.Mesh, error) {
+// startMesh sets up the interconnect from the cluster file and says whether this node is an arbiter.
+func startMesh(path string, self uint32, certFile, keyFile, listen string, log *slog.Logger) (*mesh.Mesh, bool, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var cf clusterFile
 	if err := json.Unmarshal(b, &cf); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, false, fmt.Errorf("%s: %w", path, err)
 	}
 	if self == 0 {
-		return nil, errors.New("-cluster needs -node")
+		return nil, false, errors.New("-cluster needs -node")
 	}
 	if certFile == "" || keyFile == "" {
-		return nil, errors.New("-cluster needs -node-cert and -node-key (make them with: foundation keygen)")
+		return nil, false, errors.New("-cluster needs -node-cert and -node-key (make them with: foundation keygen)")
 	}
 	key, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
-		return nil, fmt.Errorf("node key: %w", err)
+		return nil, false, fmt.Errorf("node key: %w", err)
 	}
-	if listen == "" {
-		for _, n := range cf.Nodes {
-			if n.Number == self {
-				_, port, err := net.SplitHostPort(n.Addr)
-				if err != nil {
-					return nil, fmt.Errorf("node %d addr: %w", self, err)
-				}
-				listen = ":" + port
+	arbiter := false
+	for _, n := range cf.Nodes {
+		if n.Number != self {
+			continue
+		}
+		arbiter = n.Arbiter
+		if listen == "" {
+			_, port, err := net.SplitHostPort(n.Addr)
+			if err != nil {
+				return nil, false, fmt.Errorf("node %d addr: %w", self, err)
 			}
+			listen = ":" + port
 		}
 	}
 	pc, err := net.ListenPacket("udp", listen)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	m, err := mesh.New(mesh.Config{Cluster: cf.Cluster, Self: self, Nodes: cf.Nodes, Cert: key, Build: build(), Log: log}, pc)
 	if err != nil {
 		pc.Close()
-		return nil, err
+		return nil, false, err
 	}
-	log.Info("interconnect listening", "addr", pc.LocalAddr().String(), "cluster", cf.Cluster, "nodes", len(cf.Nodes))
-	return m, nil
+	log.Info("interconnect listening", "addr", pc.LocalAddr().String(), "cluster", cf.Cluster, "nodes", len(cf.Nodes), "arbiter", arbiter)
+	return m, arbiter, nil
 }
 
 func build() string {
