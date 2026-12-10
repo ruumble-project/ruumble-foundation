@@ -167,7 +167,7 @@ func (s *Server) applyRemote(node uint32, ses *nodev1.Session) {
 		return
 	}
 	r := &remote{node: node, s: ses}
-	st := r.state()
+	st := s.remoteState(r)
 	if prev := s.remote[ses.Session]; prev != nil {
 		st.ListeningChannelRemove = listeningDiff(prev.s.ListeningChannelIds, ses.ListeningChannelIds)
 	}
@@ -359,4 +359,15 @@ func userID(id uint32) *uint32 {
 		return nil
 	}
 	return proto.Uint32(id)
+}
+
+// remoteState is r's state for local clients. A channel this node does not know yet (Raft brings it a moment after
+// the peer's live state) is left out; the user's move is sent once the channel arrives (StoreChanged). Called with
+// s.mu held.
+func (s *Server) remoteState(r *remote) *mumbleproto.UserState {
+	st := r.state()
+	if _, ok := s.channels[r.s.ChannelId]; !ok {
+		st.ChannelId = nil
+	}
+	return st
 }

@@ -104,6 +104,8 @@ func channelState(c store.Channel, withLinks bool) *mumbleproto.ChannelState {
 		Name:        proto.String(c.Name),
 		Description: proto.String(c.Description),
 		Position:    proto.Int32(c.Position),
+		Temporary:   proto.Bool(c.Temporary),
+		MaxUsers:    proto.Uint32(c.MaxUsers),
 	}
 	if c.ID != store.Root {
 		st.Parent = proto.Uint32(c.Parent)
@@ -191,6 +193,12 @@ func (s *Server) StoreChanged(ch store.Change) {
 		s.broadcast(channelState(c, true))
 		if !known {
 			s.log.Info("channel created", "id", c.ID, "name", c.Name)
+			// Users of other nodes who moved into it before it reached this node.
+			for _, r := range s.remote {
+				if r.s.ChannelId == c.ID {
+					s.broadcast(&mumbleproto.UserState{Session: proto.Uint32(r.s.Session), ChannelId: proto.Uint32(c.ID)})
+				}
+			}
 		}
 	}
 	if len(ch.Removed) > 0 {
@@ -249,14 +257,23 @@ func deniedText(u *user, reason string) {
 // propose hands a command to the state and tells u when it is refused. A client's commands go out one after the
 // other, in the order it sent them, from a goroutine of their own, so a client whose command waits for a leader
 // keeps its voice.
-func (s *Server) propose(u *user, cmd *storev1.Command) {
+func (s *Server) propose(u *user, cmd *storev1.Command) { s.proposeThen(u, cmd, nil) }
+
+// pending is a change on its way, and what to do once it is made.
+type pending struct {
+	cmd  *storev1.Command
+	then func(*storev1.Result)
+}
+
+// proposeThen is propose with a function run after the change was made, on the client's command goroutine.
+func (s *Server) proposeThen(u *user, cmd *storev1.Command, then func(*storev1.Result)) {
 	cmd.Actor = &storev1.Actor{CertHash: u.certHash, Session: u.session, Name: u.name}
 	u.cmdOnce.Do(func() {
-		u.cmds = make(chan *storev1.Command, commandQueue)
+		u.cmds = make(chan pending, commandQueue)
 		go s.proposeLoop(u)
 	})
 	select {
-	case u.cmds <- cmd:
+	case u.cmds <- pending{cmd, then}:
 	default:
 		deniedText(u, "Too many changes at once; please wait a moment.")
 	}
@@ -267,25 +284,27 @@ const commandQueue = 64
 
 func (s *Server) proposeLoop(u *user) {
 	for {
-		var cmd *storev1.Command
+		var p pending
 		select {
-		case cmd = <-u.cmds:
+		case p = <-u.cmds:
 		case <-u.done:
 			// A user who left still gets its last commands through, e.g. where it was when it left.
 			select {
-			case cmd = <-u.cmds:
+			case p = <-u.cmds:
 			default:
 				return
 			}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), proposeTimeout)
-		res, err := s.cfg.State.Propose(ctx, cmd)
+		res, err := s.cfg.State.Propose(ctx, p.cmd)
 		cancel()
 		switch {
 		case err != nil:
 			deniedText(u, "The change could not be made: "+err.Error())
 		case res.Error != "":
 			deniedText(u, res.Error)
+		case p.then != nil:
+			p.then(res)
 		}
 	}
 }
@@ -314,6 +333,10 @@ func (s *Server) channelStateFrom(u *user, st *mumbleproto.ChannelState) {
 		if !newParentOK || s.below(st.GetParent(), id) {
 			return // silently, 6.6
 		}
+		if s.isTemporary(st.GetParent()) {
+			u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_TemporaryChannel.Enum()})
+			return
+		}
 		if !s.has(u, id, permWrite) {
 			denied(u, id, permWrite)
 			return
@@ -324,7 +347,7 @@ func (s *Server) channelStateFrom(u *user, st *mumbleproto.ChannelState) {
 		}
 		upd.ParentId = proto.Uint32(st.GetParent())
 	}
-	if st.Name != nil || st.Description != nil || st.Position != nil {
+	if st.Name != nil || st.Description != nil || st.Position != nil || st.MaxUsers != nil {
 		if (st.Name != nil && id == store.Root) || !s.has(u, id, permWrite) {
 			denied(u, id, permWrite)
 			return
@@ -337,6 +360,9 @@ func (s *Server) channelStateFrom(u *user, st *mumbleproto.ChannelState) {
 		}
 		if st.Position != nil {
 			upd.Position = proto.Int32(st.GetPosition())
+		}
+		if st.MaxUsers != nil {
+			upd.MaxUsers = proto.Uint32(st.GetMaxUsers())
 		}
 	}
 	if len(st.LinksAdd) > 0 || len(st.LinksRemove) > 0 {
@@ -395,7 +421,12 @@ func (s *Server) createChannel(u *user, st *mumbleproto.ChannelState) {
 		u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_MissingCertificate.Enum(), Session: proto.Uint32(u.session)})
 		return
 	}
-	cmd := &storev1.CreateChannel{ParentId: parent, Name: st.GetName(), Description: st.GetDescription(), Position: st.GetPosition()}
+	if s.isTemporary(parent) {
+		u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_TemporaryChannel.Enum()})
+		return
+	}
+	cmd := &storev1.CreateChannel{ParentId: parent, Name: st.GetName(), Description: st.GetDescription(), Position: st.GetPosition(),
+		Temporary: st.GetTemporary(), MaxUsers: st.GetMaxUsers()}
 	// What the creator would have in the new channel, with an id no channel has.
 	const probe = ^uint32(0)
 	nc := &acl.Channel{ID: probe, Parent: parent, InheritACLs: true, Groups: map[string]acl.Group{}}
@@ -416,7 +447,54 @@ func (s *Server) createChannel(u *user, st *mumbleproto.ChannelState) {
 		}
 		cmd.CreatorEntry = e
 	}
-	s.propose(u, &storev1.Command{Command: &storev1.Command_CreateChannel{CreateChannel: cmd}})
+	var then func(*storev1.Result)
+	if cmd.Temporary {
+		// The creator of a temporary channel goes into it at once, without an Enter check (6.5).
+		then = func(res *storev1.Result) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.users[u.session] != u || u.channel == res.ChannelId {
+				return
+			}
+			if _, ok := s.channels[res.ChannelId]; !ok {
+				return
+			}
+			s.enterChannel(u, res.ChannelId)
+			s.broadcast(&mumbleproto.UserState{Session: proto.Uint32(u.session), Actor: proto.Uint32(u.session), ChannelId: proto.Uint32(res.ChannelId)})
+			s.announce(u)
+		}
+	}
+	s.proposeThen(u, &storev1.Command{Command: &storev1.Command_CreateChannel{CreateChannel: cmd}}, then)
+}
+
+// isTemporary says whether a channel is temporary.
+func (s *Server) isTemporary(id uint32) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.channels[id].Temporary
+}
+
+// occupancy is how many users are in a channel, here and on the other nodes. Called with s.mu held.
+func (s *Server) occupancy(ch uint32) uint32 {
+	var n uint32
+	for _, o := range s.users {
+		if o.channel == ch {
+			n++
+		}
+	}
+	for _, r := range s.remote {
+		if r.s.ChannelId == ch {
+			n++
+		}
+	}
+	return n
+}
+
+// full says whether a channel is full for actor: it has a limit and reached it, and actor lacks Write there
+// (6.1). Called with s.mu held.
+func (s *Server) full(actor *user, ch uint32) bool {
+	limit := s.channels[ch].MaxUsers
+	return limit > 0 && s.occupancy(ch) >= limit && s.permsLocked(actor, ch)&permWrite == 0
 }
 
 func (s *Server) channelRemove(u *user, rm *mumbleproto.ChannelRemove) {
@@ -438,4 +516,50 @@ func (s *Server) enterChannel(u *user, channel uint32) {
 	u.channel = channel
 	u.priority = false
 	s.forget(u)
+}
+
+// Empty temporary channels are removed through the cluster once nobody has been in them for tempGrace (ADR-0036).
+const (
+	tempGrace = 2 * time.Second
+	tempSweep = 500 * time.Millisecond
+)
+
+// sweepTemporary removes empty temporary channels until ctx ends. Every node does it; a second removal of the same
+// channel is refused by the store.
+func (s *Server) sweepTemporary(ctx context.Context) {
+	if s.cfg.State == nil {
+		return
+	}
+	empty := map[uint32]time.Time{}
+	t := time.NewTicker(tempSweep)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-t.C:
+			var gone []uint32
+			s.mu.Lock()
+			for id, c := range s.channels {
+				if !c.Temporary || s.occupancy(id) > 0 || len(s.descendants(id)) > 0 {
+					delete(empty, id)
+					continue
+				}
+				if since, ok := empty[id]; !ok {
+					empty[id] = now
+				} else if now.Sub(since) >= tempGrace {
+					gone = append(gone, id)
+					delete(empty, id)
+				}
+			}
+			s.mu.Unlock()
+			for _, id := range gone {
+				go func() {
+					pctx, cancel := context.WithTimeout(ctx, proposeTimeout)
+					defer cancel()
+					s.cfg.State.Propose(pctx, &storev1.Command{Command: &storev1.Command_RemoveChannel{RemoveChannel: &storev1.RemoveChannel{ChannelId: id}}})
+				}()
+			}
+		}
+	}
 }

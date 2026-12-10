@@ -71,6 +71,13 @@ func (s *Server) changeOther(actor *user, st *mumbleproto.UserState) {
 			deniedFor(actor, dest, permEnter, target)
 			return
 		}
+		s.mu.Lock()
+		full := s.full(actor, dest)
+		s.mu.Unlock()
+		if full {
+			actor.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_ChannelFull.Enum()})
+			return
+		}
 		ch.ChannelId = proto.Uint32(dest)
 		act = true
 	}
@@ -79,6 +86,20 @@ func (s *Server) changeOther(actor *user, st *mumbleproto.UserState) {
 		if !s.has(actor, from, permMuteDeafen) || st.GetSuppress() {
 			denied(actor, from, permMuteDeafen)
 			return
+		}
+		// In a temporary channel also MuteDeafen in the nearest permanent channel above, except for priority speaker.
+		if st.Mute != nil || st.Deaf != nil || st.Suppress != nil {
+			s.mu.Lock()
+			perm := from
+			for s.channels[perm].Temporary && perm != store.Root {
+				perm = s.channels[perm].Parent
+			}
+			ok := perm == from || s.permsLocked(actor, perm)&permMuteDeafen != 0
+			s.mu.Unlock()
+			if !ok {
+				actor.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_TemporaryChannel.Enum()})
+				return
+			}
 		}
 		ch.Mute, ch.Deaf, ch.Suppress, ch.PrioritySpeaker = st.Mute, st.Deaf, st.Suppress, st.PrioritySpeaker
 		act = true

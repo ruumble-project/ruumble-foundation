@@ -40,6 +40,10 @@ message CreateChannel {
   optional uint32 admin_user_id = 5;
   // An entry the node that took the request decided to add, so the creator can edit the channel (6.5).
   ACLEntry creator_entry = 6;
+  // Removed once nobody has been in it for a moment (ADR-0036).
+  bool temporary = 7;
+  // At most this many users; 0 for no limit.
+  uint32 max_users = 8;
 }
 
 // One ACL entry (spec/rules/mumble-acl.md, Section 1).
@@ -80,6 +84,7 @@ message UpdateChannel {
   // Links to add and to remove; links are symmetric.
   repeated uint32 link_add = 6;
   repeated uint32 link_remove = 7;
+  optional uint32 max_users = 8;
 }
 
 // Removes the channel and everything below it. Users in them move to the parent of the removed channel.

@@ -124,6 +124,7 @@ func New(cfg Config) *Server {
 
 // Serve accepts clients on ln until ctx ends.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	go s.sweepTemporary(ctx)
 	go func() {
 		<-ctx.Done()
 		ln.Close()
@@ -182,7 +183,7 @@ type user struct {
 	// queried is the channel the client last asked its permissions for (Section 8.4).
 	queried uint32
 	// cmds are the client's changes on their way to the cluster, in order (propose).
-	cmds    chan *storev1.Command
+	cmds    chan pending
 	cmdOnce sync.Once
 	// targets are the client's voice targets 1 to 30 for whisper and shout (6.4).
 	targets map[uint32][]*mumbleproto.VoiceTarget_Target
@@ -409,7 +410,7 @@ func (s *Server) join(u *user) bool {
 	s.users[u.session] = u
 	// The first channel: a registered user's last one if it may enter it, else the root (6.1).
 	u.channel = store.Root
-	if _, ok := s.channels[u.lastChannel]; ok && u.lastChannel != store.Root && s.permsLocked(u, u.lastChannel)&permEnter != 0 {
+	if _, ok := s.channels[u.lastChannel]; ok && u.lastChannel != store.Root && s.permsLocked(u, u.lastChannel)&permEnter != 0 && !s.full(u, u.lastChannel) {
 		u.channel = u.lastChannel
 	}
 	u.perms = nil
@@ -428,7 +429,7 @@ func (s *Server) join(u *user) bool {
 		u.send(o.state())
 	}
 	for _, r := range s.remote {
-		u.send(r.state())
+		u.send(s.remoteState(r))
 	}
 	u.send(&mumbleproto.ServerSync{
 		Session:      proto.Uint32(u.session),
@@ -624,6 +625,8 @@ func (s *Server) userState(u *user, st *mumbleproto.UserState) {
 		if _, ok := s.channels[dest]; ok && dest != u.channel {
 			if s.permsLocked(u, dest)&(permEnter|permMove) == 0 {
 				denied(u, dest, permEnter)
+			} else if s.full(u, dest) {
+				u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_ChannelFull.Enum()})
 			} else {
 				s.enterChannel(u, dest)
 				out.ChannelId = proto.Uint32(dest)

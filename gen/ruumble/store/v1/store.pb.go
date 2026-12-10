@@ -315,7 +315,11 @@ type CreateChannel struct {
 	// The creator, registered: the new channel gets a group "admin" with this member (spec/rules/mumble-acl.md 6.5).
 	AdminUserId *uint32 `protobuf:"varint,5,opt,name=admin_user_id,json=adminUserId,proto3,oneof" json:"admin_user_id,omitempty"`
 	// An entry the node that took the request decided to add, so the creator can edit the channel (6.5).
-	CreatorEntry  *ACLEntry `protobuf:"bytes,6,opt,name=creator_entry,json=creatorEntry,proto3" json:"creator_entry,omitempty"`
+	CreatorEntry *ACLEntry `protobuf:"bytes,6,opt,name=creator_entry,json=creatorEntry,proto3" json:"creator_entry,omitempty"`
+	// Removed once nobody has been in it for a moment (ADR-0036).
+	Temporary bool `protobuf:"varint,7,opt,name=temporary,proto3" json:"temporary,omitempty"`
+	// At most this many users; 0 for no limit.
+	MaxUsers      uint32 `protobuf:"varint,8,opt,name=max_users,json=maxUsers,proto3" json:"max_users,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -390,6 +394,20 @@ func (x *CreateChannel) GetCreatorEntry() *ACLEntry {
 		return x.CreatorEntry
 	}
 	return nil
+}
+
+func (x *CreateChannel) GetTemporary() bool {
+	if x != nil {
+		return x.Temporary
+	}
+	return false
+}
+
+func (x *CreateChannel) GetMaxUsers() uint32 {
+	if x != nil {
+		return x.MaxUsers
+	}
+	return 0
 }
 
 // One ACL entry (spec/rules/mumble-acl.md, Section 1).
@@ -635,6 +653,7 @@ type UpdateChannel struct {
 	// Links to add and to remove; links are symmetric.
 	LinkAdd       []uint32 `protobuf:"varint,6,rep,packed,name=link_add,json=linkAdd,proto3" json:"link_add,omitempty"`
 	LinkRemove    []uint32 `protobuf:"varint,7,rep,packed,name=link_remove,json=linkRemove,proto3" json:"link_remove,omitempty"`
+	MaxUsers      *uint32  `protobuf:"varint,8,opt,name=max_users,json=maxUsers,proto3,oneof" json:"max_users,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -716,6 +735,13 @@ func (x *UpdateChannel) GetLinkRemove() []uint32 {
 		return x.LinkRemove
 	}
 	return nil
+}
+
+func (x *UpdateChannel) GetMaxUsers() uint32 {
+	if x != nil && x.MaxUsers != nil {
+		return *x.MaxUsers
+	}
+	return 0
 }
 
 // Removes the channel and everything below it. Users in them move to the parent of the removed channel.
@@ -1220,14 +1246,16 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\x05Actor\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x18\n" +
 	"\asession\x18\x02 \x01(\rR\asession\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"\xfa\x01\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"\xb5\x02\n" +
 	"\rCreateChannel\x12\x1b\n" +
 	"\tparent_id\x18\x01 \x01(\rR\bparentId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1a\n" +
 	"\bposition\x18\x04 \x01(\x05R\bposition\x12'\n" +
 	"\radmin_user_id\x18\x05 \x01(\rH\x00R\vadminUserId\x88\x01\x01\x12?\n" +
-	"\rcreator_entry\x18\x06 \x01(\v2\x1a.ruumble.store.v1.ACLEntryR\fcreatorEntryB\x10\n" +
+	"\rcreator_entry\x18\x06 \x01(\v2\x1a.ruumble.store.v1.ACLEntryR\fcreatorEntry\x12\x1c\n" +
+	"\ttemporary\x18\a \x01(\bR\ttemporary\x12\x1b\n" +
+	"\tmax_users\x18\b \x01(\rR\bmaxUsersB\x10\n" +
 	"\x0e_admin_user_id\"\xa1\x01\n" +
 	"\bACLEntry\x12\x1d\n" +
 	"\n" +
@@ -1249,7 +1277,7 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"channel_id\x18\x01 \x01(\rR\tchannelId\x12!\n" +
 	"\finherit_acls\x18\x02 \x01(\bR\vinheritAcls\x122\n" +
 	"\x06groups\x18\x03 \x03(\v2\x1a.ruumble.store.v1.ACLGroupR\x06groups\x12.\n" +
-	"\x04acls\x18\x04 \x03(\v2\x1a.ruumble.store.v1.ACLEntryR\x04acls\"\xa1\x02\n" +
+	"\x04acls\x18\x04 \x03(\v2\x1a.ruumble.store.v1.ACLEntryR\x04acls\"\xd1\x02\n" +
 	"\rUpdateChannel\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\rR\tchannelId\x12 \n" +
@@ -1259,12 +1287,15 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\bposition\x18\x05 \x01(\x05H\x03R\bposition\x88\x01\x01\x12\x19\n" +
 	"\blink_add\x18\x06 \x03(\rR\alinkAdd\x12\x1f\n" +
 	"\vlink_remove\x18\a \x03(\rR\n" +
-	"linkRemoveB\f\n" +
+	"linkRemove\x12 \n" +
+	"\tmax_users\x18\b \x01(\rH\x04R\bmaxUsers\x88\x01\x01B\f\n" +
 	"\n" +
 	"_parent_idB\a\n" +
 	"\x05_nameB\x0e\n" +
 	"\f_descriptionB\v\n" +
-	"\t_position\".\n" +
+	"\t_positionB\f\n" +
+	"\n" +
+	"_max_users\".\n" +
 	"\rRemoveChannel\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\rR\tchannelId\"Y\n" +

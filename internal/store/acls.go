@@ -49,8 +49,14 @@ func seedACL(db *sql.DB) error {
 		return err
 	}
 	if cols == 0 {
-		if _, err := db.Exec(`ALTER TABLE channels ADD COLUMN inherit_acls INTEGER NOT NULL DEFAULT 1`); err != nil {
-			return err
+		for _, q := range []string{
+			`ALTER TABLE channels ADD COLUMN inherit_acls INTEGER NOT NULL DEFAULT 1`,
+			`ALTER TABLE channels ADD COLUMN temporary INTEGER NOT NULL DEFAULT 0`,
+			`ALTER TABLE channels ADD COLUMN max_users INTEGER NOT NULL DEFAULT 0`,
+		} {
+			if _, err := db.Exec(q); err != nil {
+				return err
+			}
 		}
 	}
 	tx, err := db.Begin()

@@ -39,6 +39,8 @@ type Channel struct {
 	Description string
 	Position    int32
 	Links       []uint32
+	Temporary   bool
+	MaxUsers    uint32
 }
 
 // Change says what applying a command did to the channels, so the node can tell its clients.
@@ -77,7 +79,9 @@ CREATE TABLE IF NOT EXISTS channels (
 	name TEXT NOT NULL,
 	description TEXT NOT NULL DEFAULT '',
 	position INTEGER NOT NULL DEFAULT 0,
-	inherit_acls INTEGER NOT NULL DEFAULT 1
+	inherit_acls INTEGER NOT NULL DEFAULT 1,
+	temporary INTEGER NOT NULL DEFAULT 0,
+	max_users INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS links (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b));
 CREATE TABLE IF NOT EXISTS commands (id BLOB PRIMARY KEY, idx INTEGER NOT NULL, result BLOB NOT NULL);
@@ -244,12 +248,16 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 		return nil, err
 	}
 	s.applied = index
-	s.release()
 	watch := s.watch
 	s.mu.Unlock()
+	// The node hears of the change before anyone waiting for this entry goes on, so a command's caller finds its
+	// effect already in place.
 	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL) {
 		watch(change)
 	}
+	s.mu.Lock()
+	s.release()
+	s.mu.Unlock()
 	return res, nil
 }
 
@@ -315,8 +323,17 @@ func createChannel(tx *sql.Tx, c *storev1.CreateChannel) (*storev1.Result, Chang
 	if err := tx.QueryRow(`SELECT coalesce(max(id), 0) + 1 FROM channels`).Scan(&id); err != nil {
 		return nil, Change{}, err
 	}
-	if _, err := tx.Exec(`INSERT INTO channels (id, parent, name, description, position) VALUES (?, ?, ?, ?, ?)`,
-		id, c.ParentId, strings.TrimSpace(c.Name), c.Description, c.Position); err != nil {
+	if c.Temporary {
+		var temp bool
+		if err := tx.QueryRow(`SELECT temporary FROM channels WHERE id = ?`, c.ParentId).Scan(&temp); err != nil {
+			return nil, Change{}, err
+		}
+		if temp {
+			return nil, Change{}, refuse("a temporary channel cannot have channels below it")
+		}
+	}
+	if _, err := tx.Exec(`INSERT INTO channels (id, parent, name, description, position, temporary, max_users) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		id, c.ParentId, strings.TrimSpace(c.Name), c.Description, c.Position, c.Temporary, c.MaxUsers); err != nil {
 		return nil, Change{}, err
 	}
 	if err := creatorACL(tx, id, c); err != nil {
@@ -371,15 +388,18 @@ func updateChannel(tx *sql.Tx, c *storev1.UpdateChannel) (*storev1.Result, Chang
 			return nil, Change{}, err
 		}
 	}
-	desc, pos := ch.Description, ch.Position
+	desc, pos, maxUsers := ch.Description, ch.Position, ch.MaxUsers
+	if c.MaxUsers != nil {
+		maxUsers = c.GetMaxUsers()
+	}
 	if c.Description != nil {
 		desc = c.GetDescription()
 	}
 	if c.Position != nil {
 		pos = c.GetPosition()
 	}
-	if _, err := tx.Exec(`UPDATE channels SET parent = ?, name = ?, description = ?, position = ? WHERE id = ?`,
-		parent, strings.TrimSpace(name), desc, pos, c.ChannelId); err != nil {
+	if _, err := tx.Exec(`UPDATE channels SET parent = ?, name = ?, description = ?, position = ?, max_users = ? WHERE id = ?`,
+		parent, strings.TrimSpace(name), desc, pos, maxUsers, c.ChannelId); err != nil {
 		return nil, Change{}, err
 	}
 	touched := map[uint32]bool{c.ChannelId: true}
@@ -510,8 +530,8 @@ type querier interface {
 
 func channel(q querier, id uint32) (Channel, error) {
 	ch := Channel{ID: id}
-	if err := q.QueryRow(`SELECT parent, name, description, position FROM channels WHERE id = ?`, id).
-		Scan(&ch.Parent, &ch.Name, &ch.Description, &ch.Position); err != nil {
+	if err := q.QueryRow(`SELECT parent, name, description, position, temporary, max_users FROM channels WHERE id = ?`, id).
+		Scan(&ch.Parent, &ch.Name, &ch.Description, &ch.Position, &ch.Temporary, &ch.MaxUsers); err != nil {
 		return Channel{}, err
 	}
 	rows, err := q.Query(`SELECT CASE WHEN a = ? THEN b ELSE a END FROM links WHERE a = ? OR b = ? ORDER BY 1`, id, id, id)
