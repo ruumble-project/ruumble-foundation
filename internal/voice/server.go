@@ -181,6 +181,9 @@ type user struct {
 	tokens []string
 	// queried is the channel the client last asked its permissions for (Section 8.4).
 	queried uint32
+	// cmds are the client's changes on their way to the cluster, in order (propose).
+	cmds    chan *storev1.Command
+	cmdOnce sync.Once
 	// targets are the client's voice targets 1 to 30 for whisper and shout (6.4).
 	targets map[uint32][]*mumbleproto.VoiceTarget_Target
 	// replaced is set when another node took the session over; leaving then announces nothing.

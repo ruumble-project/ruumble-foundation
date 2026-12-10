@@ -62,9 +62,11 @@ func TestEnterDeniedAndSpeakDenied(t *testing.T) {
 	_, addr := start(t)
 	a, sa := join(t, addr, "admin", adminCert(t))
 	b, sb := join(t, addr, "bob")
-	createAs(a, 0, "Office") // 1
-	createAs(a, 0, "Quiet")  // 2
-	b.channelState("Quiet", 0)
+	createAs(a, 0, "Office")
+	createAs(a, 0, "Quiet")
+	if office, quiet := b.channelState("Office", 0).GetChannelId(), b.channelState("Quiet", 0).GetChannelId(); office != 1 || quiet != 2 {
+		t.Fatalf("office %d, quiet %d: a client's commands must keep their order", office, quiet)
+	}
 	a.send(&mumbleproto.ACL{ChannelId: proto.Uint32(1), InheritAcls: proto.Bool(true), Acls: []*mumbleproto.ACL_ChanACL{entry("all", 0, acl.Enter)}})
 	a.send(&mumbleproto.ACL{ChannelId: proto.Uint32(2), InheritAcls: proto.Bool(true), Acls: []*mumbleproto.ACL_ChanACL{entry("all", 0, acl.Speak)}})
 	// Bob learns he may not enter the office.

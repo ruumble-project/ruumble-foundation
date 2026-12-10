@@ -246,21 +246,48 @@ func deniedText(u *user, reason string) {
 	u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_Text.Enum(), Reason: proto.String(reason)})
 }
 
-// propose hands a command to the state and tells u when it is refused. It runs on its own goroutine, so a client
-// whose command waits for a leader keeps its voice.
+// propose hands a command to the state and tells u when it is refused. A client's commands go out one after the
+// other, in the order it sent them, from a goroutine of their own, so a client whose command waits for a leader
+// keeps its voice.
 func (s *Server) propose(u *user, cmd *storev1.Command) {
 	cmd.Actor = &storev1.Actor{CertHash: u.certHash, Session: u.session, Name: u.name}
-	go func() {
+	u.cmdOnce.Do(func() {
+		u.cmds = make(chan *storev1.Command, commandQueue)
+		go s.proposeLoop(u)
+	})
+	select {
+	case u.cmds <- cmd:
+	default:
+		deniedText(u, "Too many changes at once; please wait a moment.")
+	}
+}
+
+// commandQueue is how many changes of one client may wait for the cluster.
+const commandQueue = 64
+
+func (s *Server) proposeLoop(u *user) {
+	for {
+		var cmd *storev1.Command
+		select {
+		case cmd = <-u.cmds:
+		case <-u.done:
+			// A user who left still gets its last commands through, e.g. where it was when it left.
+			select {
+			case cmd = <-u.cmds:
+			default:
+				return
+			}
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), proposeTimeout)
-		defer cancel()
 		res, err := s.cfg.State.Propose(ctx, cmd)
+		cancel()
 		switch {
 		case err != nil:
 			deniedText(u, "The change could not be made: "+err.Error())
 		case res.Error != "":
 			deniedText(u, res.Error)
 		}
-	}()
+	}
 }
 
 // channelStateFrom creates a channel (no id) or changes one (with id), checked as spec/rules/mumble-acl.md 6.5 and
