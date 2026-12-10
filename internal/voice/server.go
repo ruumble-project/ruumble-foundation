@@ -181,6 +181,8 @@ type user struct {
 	tokens []string
 	// queried is the channel the client last asked its permissions for (Section 8.4).
 	queried uint32
+	// targets are the client's voice targets 1 to 30 for whisper and shout (6.4).
+	targets map[uint32][]*mumbleproto.VoiceTarget_Target
 	// replaced is set when another node took the session over; leaving then announces nothing.
 	replaced bool
 
@@ -524,6 +526,11 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 		if proto.Unmarshal(body, &l) == nil {
 			s.userList(u, &l)
 		}
+	case wire.TypeVoiceTarget:
+		var m mumbleproto.VoiceTarget
+		if proto.Unmarshal(body, &m) == nil {
+			s.voiceTarget(u, &m)
+		}
 	case wire.TypeACL:
 		var m mumbleproto.ACL
 		if proto.Unmarshal(body, &m) == nil {
@@ -640,11 +647,12 @@ func (s *Server) voice(u *user, packet []byte) {
 		return
 	}
 	target := a.GetTarget()
-	if target != targetNormal && target != targetLoopback {
-		return // whisper and shout come with voice targets
-	}
 	a.SenderSession = u.session
-	if target == targetNormal && !s.seen.first(u.session, a.FrameNumber) {
+	if target != targetLoopback && !s.seen.first(u.session, a.FrameNumber) {
+		return
+	}
+	if target != targetNormal && target != targetLoopback {
+		s.whisper(u, &a, target)
 		return
 	}
 	a.Header = &mumbleudp.Audio_Context{Context: contextNormal}

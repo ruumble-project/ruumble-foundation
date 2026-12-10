@@ -10,7 +10,6 @@ import (
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleudp"
 	nodev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/node/v1"
-	"github.com/ruumble-project/ruumble-foundation/internal/wire"
 )
 
 // Interconnect is what the server needs from the mesh (ADR-0032). Announce and Gone are called with the server's
@@ -285,54 +284,22 @@ func (s *Server) PeerVoice(node uint32, v *nodev1.Voice) {
 	if !s.seen.first(a.SenderSession, a.FrameNumber) {
 		return
 	}
-	type target struct {
-		u   *user
-		ctx uint32
-	}
-	var to []target
+	var to []recipient
 	s.mu.Lock()
 	switch r := v.Route.(type) {
 	case *nodev1.Voice_ChannelId:
 		heard := s.heardBy(a.SenderSession, r.ChannelId)
 		for _, o := range s.users {
 			if o.session != a.SenderSession && heard[o.channel] && o.hears() {
-				to = append(to, target{o, contextNormal})
+				to = append(to, recipient{o, contextNormal})
 			}
 		}
-		s.listenersOf(heard, a.SenderSession, func(o *user, ctx uint32) { to = append(to, target{o, ctx}) })
+		s.listenersOf(heard, a.SenderSession, func(o *user, ctx uint32) { to = append(to, recipient{o, ctx}) })
 	case *nodev1.Voice_Whisper:
-		picked := map[*user]bool{}
-		for _, id := range r.Whisper.Sessions {
-			if o := s.users[id]; o != nil && o.hears() && !picked[o] {
-				picked[o] = true
-				to = append(to, target{o, contextWhisper})
-			}
-		}
-		for _, ch := range r.Whisper.ChannelIds {
-			for _, o := range s.users {
-				if o.channel == ch && o.hears() && !picked[o] && o.session != a.SenderSession {
-					picked[o] = true
-					to = append(to, target{o, contextShout})
-				}
-			}
-		}
+		to = s.recipients(r.Whisper, a.SenderSession)
 	}
 	s.mu.Unlock()
-
-	frames := map[uint32][]byte{}
-	for _, t := range to {
-		f, ok := frames[t.ctx]
-		if !ok {
-			a.Header = &mumbleudp.Audio_Context{Context: t.ctx}
-			body, err := proto.Marshal(&a)
-			if err != nil {
-				return
-			}
-			f = wire.Frame(wire.TypeUDPTunnel, append([]byte{udpAudio}, body...))
-			frames[t.ctx] = f
-		}
-		t.u.queue(f, true)
-	}
+	s.deliver(&a, to)
 }
 
 // seen remembers the last frames of every sender, so a frame that arrives twice (from the speaker and forwarded by

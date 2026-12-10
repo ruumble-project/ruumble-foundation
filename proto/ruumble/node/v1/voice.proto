@@ -23,4 +23,12 @@ message Voice {
 message Recipients {
   repeated uint32 sessions = 1;
   repeated uint32 channel_ids = 2;
+  // Channels of a whisper target with a group: only users there to whom the group applies receive, evaluated by
+  // each receiving node for its own users (spec/rules/mumble-acl.md 6.4).
+  repeated GroupedChannel grouped_channels = 3;
+}
+
+message GroupedChannel {
+  uint32 channel_id = 1;
+  string group = 2;
 }
