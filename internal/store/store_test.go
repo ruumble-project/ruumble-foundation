@@ -163,3 +163,17 @@ func TestUnknownCommandStopsApplying(t *testing.T) {
 		t.Errorf("applied %d", s.Applied())
 	}
 }
+
+func TestRepeatedCommandAppliedOnce(t *testing.T) {
+	s := open(t)
+	c := create(Root, "Kitchen")
+	c.Id = []byte("0123456789abcdef")
+	first := mustApply(t, s, 1, c)
+	again := mustApply(t, s, 2, c)
+	if again.ChannelId != first.ChannelId || again.Error != "" {
+		t.Errorf("repeat got %+v, first %+v", again, first)
+	}
+	if got := names(t, s); len(got) != 2 || s.Applied() != 2 {
+		t.Errorf("channels %v, applied %d", got, s.Applied())
+	}
+}

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 
+	"google.golang.org/protobuf/proto"
 	_ "modernc.org/sqlite"
 
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
@@ -26,6 +27,9 @@ import (
 const Root uint32 = 0
 
 const maxName = 128
+
+// keepCommands is how many entries back a repeated command is still recognised; a retry comes within seconds.
+const keepCommands = 10000
 
 // Channel is one channel of the tree.
 type Channel struct {
@@ -70,6 +74,7 @@ CREATE TABLE IF NOT EXISTS channels (
 	position INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS links (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b));
+CREATE TABLE IF NOT EXISTS commands (id BLOB PRIMARY KEY, idx INTEGER NOT NULL, result BLOB NOT NULL);
 INSERT OR IGNORE INTO meta (key, value) VALUES ('applied_index', 0);
 INSERT OR IGNORE INTO channels (id, parent, name) VALUES (0, 0, 'Root');
 `
@@ -175,6 +180,31 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 		s.mu.Unlock()
 		return nil, err
 	}
+	// A command that arrives twice (a follower asked again after the leader's answer was lost) is applied once; the
+	// second copy gets the first one's result.
+	var earlier []byte
+	switch err = tx.QueryRow(`SELECT result FROM commands WHERE id = ?`, cmd.Id).Scan(&earlier); {
+	case err == nil && len(cmd.Id) > 0:
+		var res storev1.Result
+		proto.Unmarshal(earlier, &res)
+		if _, err = tx.Exec(`UPDATE meta SET value = ? WHERE key = 'applied_index'`, index); err == nil {
+			err = tx.Commit()
+		}
+		if err != nil {
+			tx.Rollback()
+			s.mu.Unlock()
+			return nil, err
+		}
+		s.applied = index
+		s.release()
+		s.mu.Unlock()
+		return &res, nil
+	case errors.Is(err, sql.ErrNoRows):
+	default:
+		tx.Rollback()
+		s.mu.Unlock()
+		return nil, err
+	}
 	res, change, err := apply(tx, cmd)
 	var refused errRefused
 	if errors.As(err, &refused) {
@@ -187,6 +217,13 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 	}
 	if err == nil {
 		_, err = tx.Exec(`UPDATE meta SET value = ? WHERE key = 'applied_index'`, index)
+	}
+	if err == nil && len(cmd.Id) > 0 {
+		// Remember the command and its result; forget those older than keepCommands entries.
+		b, _ := proto.Marshal(res)
+		if _, err = tx.Exec(`INSERT INTO commands (id, idx, result) VALUES (?, ?, ?)`, cmd.Id, index, b); err == nil && index > keepCommands {
+			_, err = tx.Exec(`DELETE FROM commands WHERE idx < ?`, index-keepCommands)
+		}
 	}
 	if err == nil {
 		err = tx.Commit()

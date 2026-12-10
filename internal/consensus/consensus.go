@@ -145,6 +145,18 @@ func New(cfg Config) (*Node, error) {
 		return nil, err
 	}
 	n.r = r
+	// Log every change of leader, so operators and the harness see who leads.
+	obs := make(chan raft.Observation, 16)
+	r.RegisterObserver(raft.NewObserver(obs, false, func(o *raft.Observation) bool {
+		_, ok := o.Data.(raft.LeaderObservation)
+		return ok
+	}))
+	go func() {
+		for o := range obs {
+			lo := o.Data.(raft.LeaderObservation)
+			n.log.Info("raft leader", "leader", string(lo.LeaderID), "term", n.r.CurrentTerm(), "self", lo.LeaderID == rc.LocalID)
+		}
+	}()
 	if !has {
 		// Every node bootstraps with the same list from the cluster file; Raft allows that (ADR-0035).
 		var servers []raft.Server
