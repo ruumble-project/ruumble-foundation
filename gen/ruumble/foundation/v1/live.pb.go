@@ -620,7 +620,9 @@ type Permissions struct {
 	// Channels the person may not listen to (Mumble's Listen).
 	ListenDenied []uint32 `protobuf:"varint,2,rep,packed,name=listen_denied,json=listenDenied,proto3" json:"listen_denied,omitempty"`
 	// Write on the root channel: a building admin, who may tend every room (server ADR-0014).
-	WriteRoot     bool `protobuf:"varint,3,opt,name=write_root,json=writeRoot,proto3" json:"write_root,omitempty"`
+	WriteRoot bool `protobuf:"varint,3,opt,name=write_root,json=writeRoot,proto3" json:"write_root,omitempty"`
+	// Channels where the person has Write, e.g. to remove other people's board posts (server ADR-0011).
+	WriteGranted  []uint32 `protobuf:"varint,4,rep,packed,name=write_granted,json=writeGranted,proto3" json:"write_granted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -674,6 +676,13 @@ func (x *Permissions) GetWriteRoot() bool {
 		return x.WriteRoot
 	}
 	return false
+}
+
+func (x *Permissions) GetWriteGranted() []uint32 {
+	if x != nil {
+		return x.WriteGranted
+	}
+	return nil
 }
 
 // Something on the board of this room changed; content is fetched with BoardService.ListPosts.
@@ -1204,12 +1213,13 @@ const file_ruumble_foundation_v1_live_proto_rawDesc = "" +
 	"\x04node\x18\x10 \x01(\rR\x04node\x12D\n" +
 	"\vpermissions\x18\x11 \x01(\v2\".ruumble.foundation.v1.PermissionsR\vpermissionsB\n" +
 	"\n" +
-	"\b_user_id\"t\n" +
+	"\b_user_id\"\x99\x01\n" +
 	"\vPermissions\x12!\n" +
 	"\fenter_denied\x18\x01 \x03(\rR\venterDenied\x12#\n" +
 	"\rlisten_denied\x18\x02 \x03(\rR\flistenDenied\x12\x1d\n" +
 	"\n" +
-	"write_root\x18\x03 \x01(\bR\twriteRoot\"-\n" +
+	"write_root\x18\x03 \x01(\bR\twriteRoot\x12#\n" +
+	"\rwrite_granted\x18\x04 \x03(\rR\fwriteGranted\"-\n" +
 	"\fBoardChanged\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\rR\tchannelId\"1\n" +

@@ -93,6 +93,8 @@ message Permissions {
   repeated uint32 listen_denied = 2;
   // Write on the root channel: a building admin, who may tend every room (server ADR-0014).
   bool write_root = 3;
+  // Channels where the person has Write, e.g. to remove other people's board posts (server ADR-0011).
+  repeated uint32 write_granted = 4;
 }
 
 // Something on the board of this room changed; content is fetched with BoardService.ListPosts.

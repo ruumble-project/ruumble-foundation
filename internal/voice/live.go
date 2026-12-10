@@ -106,6 +106,9 @@ func (s *Server) livePerms(session uint32, channels []uint32) *foundationv1.Perm
 		if bits&acl.Listen == 0 {
 			p.ListenDenied = append(p.ListenDenied, id)
 		}
+		if bits&acl.Write != 0 {
+			p.WriteGranted = append(p.WriteGranted, id)
+		}
 	}
 	return p
 }

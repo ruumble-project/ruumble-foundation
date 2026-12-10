@@ -61,11 +61,11 @@ func TestLiveStateWithPermissions(t *testing.T) {
 	if bob.Name != "bob" || bob.ChannelId != 0 || bob.UserId != nil || len(bob.Address) != 16 || bob.Node != 1 || bob.IdleMinutes != 0 {
 		t.Errorf("bob %v", bob)
 	}
-	if !slices.Equal(bob.Permissions.EnterDenied, []uint32{1}) || !slices.Equal(bob.Permissions.ListenDenied, []uint32{1}) || bob.Permissions.WriteRoot {
+	if !slices.Equal(bob.Permissions.EnterDenied, []uint32{1}) || !slices.Equal(bob.Permissions.ListenDenied, []uint32{1}) || bob.Permissions.WriteRoot || len(bob.Permissions.WriteGranted) != 0 {
 		t.Errorf("bob's permissions %v", bob.Permissions)
 	}
 	admin := liveUser(snap, sa)
-	if admin.CertHash != adminHash(t) || !admin.Permissions.WriteRoot || len(admin.Permissions.EnterDenied) != 0 {
+	if admin.CertHash != adminHash(t) || !admin.Permissions.WriteRoot || !slices.Equal(admin.Permissions.WriteGranted, []uint32{0, 1}) || len(admin.Permissions.EnterDenied) != 0 {
 		t.Errorf("admin %v", admin)
 	}
 
