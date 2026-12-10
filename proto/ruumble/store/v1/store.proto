@@ -21,6 +21,7 @@ message Command {
     SetBans set_bans = 30;
     AddBan add_ban = 31;
     SetACL set_acl = 40;
+    ImportMurmur import_murmur = 50;
   }
 }
 
@@ -135,6 +136,37 @@ message SetBans {
 // Adds one ban, as kicking with "ban" does.
 message AddBan {
   Ban ban = 1;
+}
+
+// Everything taken over from a Murmur database, applied to a fresh store only (ADR-0037). Ids of channels and users
+// are kept, so ACL entries and group members still match.
+message ImportMurmur {
+  string root_name = 1;
+  repeated ImportedChannel channels = 2;
+  repeated ImportedUser users = 3;
+  repeated Ban bans = 4;
+}
+
+message ImportedChannel {
+  uint32 id = 1;
+  uint32 parent_id = 2;
+  string name = 3;
+  string description = 4;
+  int32 position = 5;
+  uint32 max_users = 6;
+  bool inherit_acls = 7;
+  repeated uint32 links = 8;
+  repeated ACLGroup groups = 9;
+  repeated ACLEntry acls = 10;
+}
+
+message ImportedUser {
+  uint32 id = 1;
+  string name = 2;
+  string cert_hash = 3;
+  string comment = 4;
+  int64 last_seen_unix_ms = 5;
+  uint32 last_channel = 6;
 }
 
 // What applying a command returned.

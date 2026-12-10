@@ -252,7 +252,7 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 	s.mu.Unlock()
 	// The node hears of the change before anyone waiting for this entry goes on, so a command's caller finds its
 	// effect already in place.
-	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL) {
+	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Reset) {
 		watch(change)
 	}
 	s.mu.Lock()
@@ -281,6 +281,8 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return addBan(tx, c.AddBan)
 	case *storev1.Command_SetAcl:
 		return setACL(tx, c.SetAcl)
+	case *storev1.Command_ImportMurmur:
+		return importMurmur(tx, c.ImportMurmur)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)

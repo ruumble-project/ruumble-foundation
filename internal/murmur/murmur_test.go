@@ -1,0 +1,138 @@
+package murmur
+
+import (
+	"database/sql"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	_ "modernc.org/sqlite"
+
+	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
+	"github.com/ruumble-project/ruumble-foundation/internal/acl"
+	"github.com/ruumble-project/ruumble-foundation/internal/store"
+)
+
+// fixture is a Murmur 1.5 database (schema version 9) with the rows a Murmur 1.5.857 wrote when filled through the
+// protocol: SuperUser, bob with certificate and comment, a user without certificate, channels A and B linked,
+// groups and ACL entries of every kind, a ban and a listener.
+const fixture = `
+CREATE TABLE meta (keystring TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE servers (server_id INTEGER PRIMARY KEY AUTOINCREMENT);
+CREATE TABLE channels (server_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, parent_id INTEGER, name TEXT, inheritacl INTEGER);
+CREATE TABLE channel_info (server_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, key INTEGER, value TEXT);
+CREATE TABLE channel_links (server_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, link_id INTEGER NOT NULL);
+CREATE TABLE channel_listeners (server_id INTEGER NOT NULL, user_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, volume_adjustment FLOAT DEFAULT 1, enabled SMALLINT DEFAULT 1);
+CREATE TABLE acl (server_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, priority INTEGER, user_id INTEGER, group_name TEXT, apply_here INTEGER, apply_sub INTEGER, grantpriv INTEGER, revokepriv INTEGER);
+CREATE TABLE groups (group_id INTEGER PRIMARY KEY AUTOINCREMENT, server_id INTEGER NOT NULL, name TEXT, channel_id INTEGER NOT NULL, inherit INTEGER, inheritable INTEGER);
+CREATE TABLE group_members (group_id INTEGER NOT NULL, server_id INTEGER NOT NULL, user_id INTEGER NOT NULL, addit INTEGER);
+CREATE TABLE users (server_id INTEGER NOT NULL, user_id INTEGER NOT NULL, name TEXT NOT NULL, pw TEXT, salt TEXT, kdfiterations INTEGER, lastchannel INTEGER, texture BLOB, last_active DATE, last_disconnect DATE);
+CREATE TABLE user_info (server_id INTEGER NOT NULL, user_id INTEGER NOT NULL, key INTEGER, value TEXT);
+CREATE TABLE bans (server_id INTEGER NOT NULL, base BLOB, mask INTEGER, name TEXT, hash TEXT, reason TEXT, start DATE, duration INTEGER);
+INSERT INTO meta VALUES ('pbkdf2_iterations', '32000'), ('version', '9');
+INSERT INTO servers VALUES (1);
+INSERT INTO channels VALUES (1, 0, NULL, 'Office', NULL), (1, 1, 0, 'A', 0), (1, 2, 1, 'B', 1);
+INSERT INTO channel_info VALUES (1, 2, 0, NULL), (1, 2, 1, '0'), (1, 2, 2, '0'), (1, 1, 0, 'desc A'), (1, 1, 1, '5'), (1, 1, 2, '3');
+INSERT INTO channel_links VALUES (1, 1, 2), (1, 2, 1);
+INSERT INTO acl VALUES
+ (1, 0, 1, NULL, 'admin', 1, 1, 1, NULL), (1, 0, 2, NULL, 'auth', 1, 1, 1024, NULL), (1, 0, 3, NULL, 'all', 1, 0, 524288, NULL),
+ (1, 1, 5, NULL, 'cooks', 1, 0, 8, 0), (1, 1, 6, NULL, '~in', 1, 1, 0, 4), (1, 1, 7, NULL, '!auth', 1, 1, 512, 0),
+ (1, 1, 8, NULL, '#tok', 1, 1, 4, 0), (1, 1, 9, 1, NULL, 0, 1, 1, 0), (1, 1, 10, NULL, 'sub,1,2,3', 1, 1, 16, 0),
+ (1, 1, 11, NULL, '!~staff', 1, 1, 32, 0), (1, 1, 12, 0, NULL, 1, 1, 1, 0);
+INSERT INTO groups VALUES (1, 1, 'admin', 0, 1, 1), (3, 1, 'admin', 2, 1, 1), (5, 1, 'cooks', 1, 0, 1), (6, 1, 'staff', 1, 1, 0);
+INSERT INTO group_members VALUES (3, 1, 0, 1), (5, 1, 1, 1), (6, 1, 1, 0);
+INSERT INTO users VALUES
+ (1, 0, 'SuperUser', 'x', 'y', 32000, 0, NULL, '2026-12-10 10:58:06', '2026-12-10 10:58:11'),
+ (1, 1, 'bob', NULL, NULL, NULL, 2, X'89504e47', '2026-12-10 10:58:11', '2026-12-10 10:58:11'),
+ (1, 2, 'pw-only', 'x', 'y', 32000, 0, NULL, '', '');
+INSERT INTO user_info VALUES (1, 1, 3, 'A4413A7EB9CF0E202337B29624AFB2C3F2D6D6A0'), (1, 1, 2, 'bob comment');
+INSERT INTO bans VALUES (1, X'00000000000000000000ffff0a010000', 112, 'evil', 'abc123', 'the reason', '2026-12-01T10:00:00.000Z', 3600);
+INSERT INTO channel_listeners VALUES (1, 1, 1, 1.0, 1);
+`
+
+func fixtureDB(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "murmur.sqlite")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(fixture); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	return path
+}
+
+func TestReadMurmur15(t *testing.T) {
+	imp, rep, err := Read(fixtureDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imp.RootName != "Office" || rep.Channels != 3 || rep.Users != 1 || rep.Bans != 1 || rep.Groups != 4 {
+		t.Errorf("root %q, report %+v", imp.RootName, rep)
+	}
+	a := imp.Channels[1]
+	if a.Name != "A" || a.Description != "desc A" || a.Position != 5 || a.MaxUsers != 3 || a.InheritAcls || len(a.Links) != 1 || a.Links[0] != 2 {
+		t.Errorf("channel A %+v", a)
+	}
+	u := imp.Users[0]
+	if u.Id != 1 || u.CertHash != "a4413a7eb9cf0e202337b29624afb2c3f2d6d6a0" || u.Comment != "bob comment" || u.LastChannel != 2 || u.LastSeenUnixMs == 0 {
+		t.Errorf("bob %+v", u)
+	}
+	dropped := strings.Join(rep.Dropped, "\n")
+	for _, want := range []string{"SuperUser", "pw-only", "ACL entry on channel 1 for user 0", "member 0 of group", "channel listeners", "1 avatars"} {
+		if !strings.Contains(dropped, want) {
+			t.Errorf("report does not mention %q:\n%s", want, dropped)
+		}
+	}
+	if len(imp.Bans) != 1 || imp.Bans[0].Mask != 112 || imp.Bans[0].StartUnixMs == 0 {
+		t.Errorf("ban %+v", imp.Bans)
+	}
+}
+
+func TestImportIntoAFreshStoreOnly(t *testing.T) {
+	imp, _, err := Read(fixtureDB(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := store.Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	cmd := &storev1.Command{Command: &storev1.Command_ImportMurmur{ImportMurmur: imp}}
+	if r, err := s.Apply(1, cmd); err != nil || r.Error != "" {
+		t.Fatalf("import: %+v %v", r, err)
+	}
+	tr, _ := s.Tree()
+	chs, _ := s.Channels()
+	if len(chs) != 3 || chs[0].Name != "Office" || len(chs[1].Links) != 1 {
+		t.Fatalf("channels %+v", chs)
+	}
+	// The imported ACL works as Murmur's did: bob (user 1, in cooks) speaks in A, an unregistered user does not
+	// get the root's MakeTempChannel, and bob has Write below A through his user entry (subs only).
+	bob := acl.User{ID: 1, Channel: 1}
+	if tr.Effective(bob, 1)&acl.Speak == 0 || tr.Effective(acl.User{ID: acl.NoUser, Channel: 1}, 0)&acl.MakeTempChannel != 0 {
+		t.Error("imported ACL does not evaluate as in Murmur")
+	}
+	if tr.Effective(bob, 2)&acl.Write == 0 || tr.Effective(bob, 1)&acl.Write != 0 {
+		t.Error("bob's user entry (subs only) not as in Murmur")
+	}
+	if u, ok := s.UserByCert("a4413a7eb9cf0e202337b29624afb2c3f2d6d6a0"); !ok || u.Name != "bob" || u.ID != 1 {
+		t.Errorf("bob %+v", u)
+	}
+	if r, _ := s.Apply(2, cmd); r.Error == "" {
+		t.Error("a second import went through")
+	}
+}
+
+func TestOtherSchemaRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v11.sqlite")
+	db, _ := sql.Open("sqlite", path)
+	db.Exec(`CREATE TABLE meta (meta_key TEXT, meta_value TEXT); INSERT INTO meta VALUES ('schema_version', '11');`)
+	db.Close()
+	if _, _, err := Read(path); err == nil {
+		t.Error("a Murmur 1.6 database was read as 1.5")
+	}
+}

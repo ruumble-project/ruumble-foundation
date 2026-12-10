@@ -6,6 +6,8 @@
 //	foundation -cluster cluster.json -node 3 ...                an arbiter, when the cluster file marks node 3 as one
 //	foundation keygen -cert n.pem -key n.key                   make a node key and print its pin
 //	foundation pin n.pem                                       print the pin of a node certificate
+//	foundation murmur-check murmur.sqlite                      what an import would take over, writing nothing
+//	foundation ... -import-murmur murmur.sqlite                take a Murmur 1.5 database over, once (ADR-0037)
 //
 // The cluster file lists every node with its interconnect address and the pin of its node key:
 //
@@ -38,9 +40,13 @@ import (
 	"syscall"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
+	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/certs"
 	"github.com/ruumble-project/ruumble-foundation/internal/consensus"
 	"github.com/ruumble-project/ruumble-foundation/internal/mesh"
+	"github.com/ruumble-project/ruumble-foundation/internal/murmur"
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
 	"github.com/ruumble-project/ruumble-foundation/internal/voice"
 )
@@ -53,6 +59,9 @@ func main() {
 			return
 		case "pin":
 			exit(pin(os.Args[2:]))
+			return
+		case "murmur-check":
+			exit(murmurCheck(os.Args[2:]))
 			return
 		}
 	}
@@ -82,7 +91,8 @@ func serve() error {
 	nodeKey := flag.String("node-key", "", "this node's key for the interconnect, in PEM")
 	meshListen := flag.String("mesh-listen", "", "UDP address for the interconnect; defaults to the port of this node's addr in the cluster file")
 	dataDir := flag.String("data", "", "directory for the stored state; needed in a cluster, a node on its own without it keeps nothing")
-	adminsPath := flag.String("admins", "", "file of certificate hashes that may change channels, one per line")
+	adminsPath := flag.String("admins", "", "file of certificate hashes that have every permission, one per line")
+	importPath := flag.String("import-murmur", "", "Murmur 1.5 database to take over into a fresh cluster, once")
 	debugLog := flag.Bool("debug", false, "log more")
 	flag.Parse()
 
@@ -153,6 +163,9 @@ func serve() error {
 	}
 	srv := voice.New(cfg)
 	st.Watch(srv.StoreChanged)
+	if *importPath != "" {
+		go importMurmur(ctx, *importPath, cfg.State, log)
+	}
 	meshDone := make(chan struct{})
 	if m != nil {
 		go func() {
@@ -320,4 +333,61 @@ func pin(args []string) error {
 	}
 	fmt.Println(mesh.PinOf(leaf))
 	return nil
+}
+
+func murmurCheck(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: foundation murmur-check murmur.sqlite")
+	}
+	imp, rep, err := murmur.Read(args[0])
+	if err != nil {
+		return err
+	}
+	fmt.Printf("server %d, root %q: %d channels, %d users, %d groups, %d ACL entries, %d bans\n",
+		rep.Server, imp.RootName, rep.Channels, rep.Users, rep.Groups, rep.ACL, rep.Bans)
+	if len(rep.Dropped) == 0 {
+		fmt.Println("nothing is left out")
+	}
+	for _, d := range rep.Dropped {
+		fmt.Println("left out:", d)
+	}
+	b, err := proto.Marshal(&storev1.Command{Command: &storev1.Command_ImportMurmur{ImportMurmur: imp}})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("the import is one log entry of %d bytes\n", len(b))
+	return nil
+}
+
+// importMurmur takes a Murmur database over through the cluster once a leader is in reach (ADR-0037). A cluster
+// that has data already refuses it, so starting a node with the flag again does nothing.
+func importMurmur(ctx context.Context, path string, state voice.State, log *slog.Logger) {
+	imp, rep, err := murmur.Read(path)
+	if err != nil {
+		log.Error("import", "err", err)
+		return
+	}
+	for _, d := range rep.Dropped {
+		log.Warn("import leaves out", "what", d)
+	}
+	cmd := &storev1.Command{Command: &storev1.Command_ImportMurmur{ImportMurmur: imp}}
+	for ctx.Err() == nil {
+		pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		res, err := state.Propose(pctx, cmd)
+		cancel()
+		switch {
+		case err != nil:
+			log.Info("import waits for the cluster", "err", err)
+			select {
+			case <-ctx.Done():
+			case <-time.After(2 * time.Second):
+			}
+			continue
+		case res.Error != "":
+			log.Warn("import refused", "reason", res.Error)
+		default:
+			log.Info("import done", "channels", rep.Channels, "users", rep.Users, "groups", rep.Groups, "acl", rep.ACL, "bans", rep.Bans)
+		}
+		return
+	}
 }

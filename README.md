@@ -62,6 +62,18 @@ register themselves, registered users may make temporary channels, the root's gr
 certificate hashes in the `-admins` file (one per line, as Mumble shows them) have every permission everywhere and
 cannot be locked out; use them to set up the ACLs, then manage the building through the groups.
 
+## Taking over a Murmur server
+
+A Murmur 1.5 database (`murmur.sqlite`) comes over once, into a fresh cluster (ADR-0037):
+
+```sh
+foundation murmur-check murmur.sqlite                     # what would come over and what not, writing nothing
+foundation -cluster cluster.json -node 1 ... -import-murmur murmur.sqlite
+```
+
+Channels and users keep their ids. Left out, and listed by `murmur-check`: SuperUser, users registered without a
+certificate, stored channel listeners, avatars, Murmur's log and settings.
+
 ## Layout
 
 | Path | What |
@@ -69,6 +81,7 @@ cannot be locked out; use them to set up the ACLs, then manage the building thro
 | `cmd/foundation` | The node binary |
 | `internal/voice` | The side Mumble clients talk to: handshake, users, voice forwarding; users and voice of the other nodes |
 | `internal/acl` | Mumble's permission evaluation: ACL entries, groups, selectors, written from `spec/rules/mumble-acl.md` |
+| `internal/murmur` | Reads a Murmur 1.5 database for the import |
 | `internal/store` | The state the Raft log is applied to: SQLite, one transaction per entry with its index, snapshots |
 | `internal/consensus` | Raft (hashicorp/raft) over streams of the interconnect, commands taken on any node and appended by the leader; `Local` for a node on its own |
 | `internal/mesh` | The interconnect: QUIC between nodes, pinned node keys, live state on a control stream, voice and pings as datagrams |
