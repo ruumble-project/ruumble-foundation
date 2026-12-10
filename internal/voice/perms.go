@@ -102,6 +102,7 @@ func (s *Server) reloadTree() {
 		return
 	}
 	s.tree = t
+	s.liveChanged()
 	for _, u := range s.users {
 		u.perms = nil
 		s.resuppress(u)

@@ -119,6 +119,7 @@ func (s *Server) announceBy(u *user, actor uint32) {
 
 // broadcast sends m to every local user. Called with s.mu held.
 func (s *Server) broadcast(m proto.Message) {
+	s.liveChanged()
 	for _, o := range s.users {
 		o.send(m)
 	}
@@ -257,6 +258,7 @@ func (s *Server) Majority(has bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.minority = !has
+	s.liveChanged()
 	if has {
 		return
 	}

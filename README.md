@@ -62,6 +62,20 @@ register themselves, registered users may make temporary channels, the root's gr
 certificate hashes in the `-admins` file (one per line, as Mumble shows them) have every permission everywhere and
 cannot be locked out; use them to set up the ACLs, then manage the building through the groups.
 
+## The foundation API
+
+The Ruumble service talks to its node over ConnectRPC on a Unix socket (ADR-0031), given with `-api`:
+
+```sh
+foundation -listen :64738 -data /var/lib/ruumble -api /run/ruumble/foundation.sock
+buf curl --http2-prior-knowledge --unix-socket /run/ruumble/foundation.sock --schema proto -d '{}' \
+  http://foundation/ruumble.foundation.v1.LiveService/Watch
+```
+
+The socket is readable and writable for the owner and the group only: whoever can connect may act for anyone. So
+far it serves `LiveService.Watch`, the service's shared stream of the live state: a snapshot with every channel and
+everyone on every node with their permissions, and a new one after every change (ADR-0038).
+
 ## Taking over a Murmur server
 
 A Murmur 1.5 database (`murmur.sqlite`) comes over once, into a fresh cluster (ADR-0037):
@@ -80,6 +94,7 @@ certificate, stored channel listeners, avatars, Murmur's log and settings.
 |---|---|
 | `cmd/foundation` | The node binary |
 | `internal/voice` | The side Mumble clients talk to: handshake, users, voice forwarding; users and voice of the other nodes |
+| `internal/api` | The foundation API for the service: ConnectRPC on a Unix socket |
 | `internal/acl` | Mumble's permission evaluation: ACL entries, groups, selectors, written from `spec/rules/mumble-acl.md` |
 | `internal/murmur` | Reads a Murmur 1.5 database for the import |
 | `internal/store` | The state the Raft log is applied to: SQLite, one transaction per entry with its index, snapshots |

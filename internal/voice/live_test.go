@@ -1,0 +1,84 @@
+package voice
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
+	foundationv1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1"
+	"github.com/ruumble-project/ruumble-foundation/internal/acl"
+)
+
+// liveUntil waits until the live state satisfies ok, waking on every change signal.
+func liveUntil(t *testing.T, s *Server, ok func(*foundationv1.Snapshot) bool) *foundationv1.Snapshot {
+	t.Helper()
+	changes, stop := s.LiveChanges()
+	defer stop()
+	deadline := time.After(3 * time.Second)
+	for {
+		snap := s.Live()
+		if ok(snap) {
+			return snap
+		}
+		select {
+		case <-changes:
+		case <-time.After(100 * time.Millisecond):
+		case <-deadline:
+			t.Fatalf("live state never got there: %v", snap)
+		}
+	}
+}
+
+func liveUser(snap *foundationv1.Snapshot, session uint32) *foundationv1.User {
+	for _, u := range snap.Users {
+		if u.Session == session {
+			return u
+		}
+	}
+	return nil
+}
+
+func TestLiveStateWithPermissions(t *testing.T) {
+	s, addr := start(t)
+	a, sa := join(t, addr, "admin", adminCert(t))
+	b, sb := join(t, addr, "bob")
+	createAs(a, 0, "Office")
+	b.channelState("Office", 0)
+	a.send(&mumbleproto.ACL{ChannelId: proto.Uint32(1), InheritAcls: proto.Bool(true), Acls: []*mumbleproto.ACL_ChanACL{entry("all", 0, acl.Enter|acl.Listen)}})
+	b.send(&mumbleproto.UserState{SelfMute: proto.Bool(true)})
+
+	snap := liveUntil(t, s, func(snap *foundationv1.Snapshot) bool {
+		bob := liveUser(snap, sb)
+		return bob != nil && bob.SelfMute && slices.Contains(bob.Permissions.EnterDenied, 1)
+	})
+	if snap.Server.Name != "Root" || len(snap.Channels) != 2 || snap.Channels[0].Parent != nil || snap.Channels[1].GetParent() != 0 || snap.Channels[1].Name != "Office" {
+		t.Errorf("channels %v, server %v", snap.Channels, snap.Server)
+	}
+	bob := liveUser(snap, sb)
+	if bob.Name != "bob" || bob.ChannelId != 0 || bob.UserId != nil || len(bob.Address) != 16 || bob.Node != 1 || bob.IdleMinutes != 0 {
+		t.Errorf("bob %v", bob)
+	}
+	if !slices.Equal(bob.Permissions.EnterDenied, []uint32{1}) || !slices.Equal(bob.Permissions.ListenDenied, []uint32{1}) || bob.Permissions.WriteRoot {
+		t.Errorf("bob's permissions %v", bob.Permissions)
+	}
+	admin := liveUser(snap, sa)
+	if admin.CertHash != adminHash(t) || !admin.Permissions.WriteRoot || len(admin.Permissions.EnterDenied) != 0 {
+		t.Errorf("admin %v", admin)
+	}
+
+	// Leaving is seen.
+	b.conn.Close()
+	liveUntil(t, s, func(snap *foundationv1.Snapshot) bool { return liveUser(snap, sb) == nil })
+}
+
+func TestLiveStateOfOtherNodes(t *testing.T) {
+	nodes := cluster(t, 2)
+	_, sb := join(t, nodes[1].addr, "bob")
+	snap := liveUntil(t, nodes[0].srv, func(snap *foundationv1.Snapshot) bool { return liveUser(snap, sb) != nil })
+	if bob := liveUser(snap, sb); bob.Node != 2 || bob.Name != "bob" || bob.Permissions == nil {
+		t.Errorf("bob from node 2: %v", bob)
+	}
+}

@@ -8,6 +8,7 @@
 //	foundation pin n.pem                                       print the pin of a node certificate
 //	foundation murmur-check murmur.sqlite                      what an import would take over, writing nothing
 //	foundation ... -import-murmur murmur.sqlite                take a Murmur 1.5 database over, once (ADR-0037)
+//	foundation ... -api /run/ruumble/foundation.sock           serve the foundation API for the service (ADR-0031)
 //
 // The cluster file lists every node with its interconnect address and the pin of its node key:
 //
@@ -43,6 +44,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
+	"github.com/ruumble-project/ruumble-foundation/internal/api"
 	"github.com/ruumble-project/ruumble-foundation/internal/certs"
 	"github.com/ruumble-project/ruumble-foundation/internal/consensus"
 	"github.com/ruumble-project/ruumble-foundation/internal/mesh"
@@ -92,6 +94,7 @@ func serve() error {
 	meshListen := flag.String("mesh-listen", "", "UDP address for the interconnect; defaults to the port of this node's addr in the cluster file")
 	dataDir := flag.String("data", "", "directory for the stored state; needed in a cluster, a node on its own without it keeps nothing")
 	adminsPath := flag.String("admins", "", "file of certificate hashes that have every permission, one per line")
+	apiSocket := flag.String("api", "", "Unix socket for the service's foundation API (ADR-0031), e.g. /run/ruumble/foundation.sock; without it no API is served")
 	importPath := flag.String("import-murmur", "", "Murmur 1.5 database to take over into a fresh cluster, once")
 	debugLog := flag.Bool("debug", false, "log more")
 	flag.Parse()
@@ -196,6 +199,20 @@ func serve() error {
 		<-ctx.Done()
 		log.Info("node stopped")
 		return nil
+	}
+	if *apiSocket != "" {
+		acfg := api.Config{Live: srv, Applied: st.Applied, Version: build(), Log: log}
+		if raftNode != nil {
+			acfg.Term = raftNode.Term
+		}
+		a := api.New(acfg)
+		go func() {
+			if err := a.ServeSocket(ctx, *apiSocket); err != nil {
+				log.Error("foundation API", "err", err)
+				stop()
+			}
+		}()
+		log.Info("foundation API listening", "socket", *apiSocket)
 	}
 	ln, err := net.Listen("tcp", *listen)
 	if err != nil {

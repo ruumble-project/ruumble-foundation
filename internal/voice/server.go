@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -91,6 +92,8 @@ type Server struct {
 	channels map[uint32]store.Channel
 	// tree is the channels with their ACLs and groups, for evaluating permissions (ADR-0036).
 	tree acl.Tree
+	// watchers are told when the live state may have changed (live.go).
+	watchers map[chan struct{}]bool
 }
 
 // New makes a server; Serve starts it.
@@ -189,6 +192,8 @@ type user struct {
 	targets map[uint32][]*mumbleproto.VoiceTarget_Target
 	// replaced is set when another node took the session over; leaving then announces nothing.
 	replaced bool
+	// lastTalk is when the user last sent voice, or joined, in Unix nanoseconds: its idle time (live.go).
+	lastTalk atomic.Int64
 
 	out  chan []byte
 	done chan struct{}
@@ -408,6 +413,8 @@ func (s *Server) join(u *user) bool {
 	}
 	u.session = s.allocate()
 	s.users[u.session] = u
+	u.lastTalk.Store(time.Now().UnixNano())
+	s.liveChanged()
 	// The first channel: a registered user's last one if it may enter it, else the root (6.1).
 	u.channel = store.Root
 	if _, ok := s.channels[u.lastChannel]; ok && u.lastChannel != store.Root && s.permsLocked(u, u.lastChannel)&permEnter != 0 && !s.full(u, u.lastChannel) {
@@ -654,6 +661,7 @@ func (s *Server) voice(u *user, packet []byte) {
 	}
 	target := a.GetTarget()
 	a.SenderSession = u.session
+	u.lastTalk.Store(time.Now().UnixNano())
 	if target != targetLoopback && !s.seen.first(u.session, a.FrameNumber) {
 		return
 	}

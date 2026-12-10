@@ -1,5 +1,5 @@
-// Live state and relay (ADR-0031). Draft: the snapshot follows the UI protocol in server/protocol (ADR-0007) and is
-// filled in when the foundation replaces Ice polling. Nothing here is written to Raft.
+// Live state and relay (ADR-0031, ADR-0038). Draft: the snapshot carries what the service read from Murmur through
+// Ice (ADR-0002). Nothing here is written to Raft.
 syntax = "proto3";
 
 package ruumble.foundation.v1;
@@ -15,6 +15,7 @@ service LiveService {
 }
 
 message WatchRequest {
+  // Unset: the service's shared stream, with every session and its permissions (ADR-0038).
   Actor actor = 1;
 }
 
@@ -31,8 +32,68 @@ message WatchResponse {
   }
 }
 
-// The whole state the actor may see. Fields follow server/protocol's snapshot; to be filled in.
-message Snapshot {}
+// The whole live state. Sent first and again after every change, coalesced (ADR-0038).
+message Snapshot {
+  ServerInfo server = 1;
+  repeated Channel channels = 2;
+  // Everyone connected to any node of the cluster.
+  repeated User users = 3;
+}
+
+message ServerInfo {
+  // Name of the root channel, as Mumble clients show the server.
+  string name = 1;
+  // Version of the foundation.
+  string version = 2;
+}
+
+message Channel {
+  uint32 id = 1;
+  // Unset for the root channel.
+  optional uint32 parent = 2;
+  string name = 3;
+  int32 position = 4;
+  // Directly linked channels, both ways.
+  repeated uint32 links = 5;
+  bool temporary = 6;
+  // Qt rich text as Mumble keeps it; empty: none.
+  string description = 7;
+}
+
+message User {
+  uint32 session = 1;
+  // SHA-1 of the client certificate, hex; empty without one.
+  string cert_hash = 2;
+  // Set for registered users.
+  optional uint32 user_id = 3;
+  string name = 4;
+  uint32 channel_id = 5;
+  bool mute = 6;
+  bool deaf = 7;
+  bool suppress = 8;
+  bool self_mute = 9;
+  bool self_deaf = 10;
+  bool priority_speaker = 11;
+  bool recording = 12;
+  repeated uint32 listening_channel_ids = 13;
+  // 16 bytes, IPv4 mapped into IPv6.
+  bytes address = 14;
+  // Whole minutes since the person last talked (or connected); 0 for people on other nodes, which do not report it.
+  uint32 idle_minutes = 15;
+  // Number of the node the person is connected to.
+  uint32 node = 16;
+  Permissions permissions = 17;
+}
+
+// What the hub needs to build this person's view (ADR-0038).
+message Permissions {
+  // Channels the person may not enter (Mumble's Enter).
+  repeated uint32 enter_denied = 1;
+  // Channels the person may not listen to (Mumble's Listen).
+  repeated uint32 listen_denied = 2;
+  // Write on the root channel: a building admin, who may tend every room (server ADR-0014).
+  bool write_root = 3;
+}
 
 // Something on the board of this room changed; content is fetched with BoardService.ListPosts.
 message BoardChanged {
