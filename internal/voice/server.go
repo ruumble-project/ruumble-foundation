@@ -166,6 +166,8 @@ type user struct {
 	addr                             net.IP
 	// kicked is the UserRemove a kicked user's departure announces, with actor and reason.
 	kicked *mumbleproto.UserRemove
+	// listening is the set of channels the user listens to (ADR-0027).
+	listening map[uint32]bool
 	// userID is the registered user's number, 0 when not registered (ADR-0036).
 	userID uint32
 	// replaced is set when another node took the session over; leaving then announces nothing.
@@ -245,6 +247,7 @@ func (u *user) state() *mumbleproto.UserState {
 	if u.comment != "" {
 		st.Comment = proto.String(u.comment)
 	}
+	st.ListeningChannelAdd = u.listeningIDs()
 	return st
 }
 
@@ -562,6 +565,9 @@ func (s *Server) userState(u *user, st *mumbleproto.UserState) {
 			}
 		}
 	}
+	if s.listenChanges(u, st, out) {
+		changed = true
+	}
 	if st.ChannelId != nil {
 		if s.moveSelf(u, st.GetChannelId()) {
 			out.ChannelId = proto.Uint32(u.channel)
@@ -609,7 +615,7 @@ func (s *Server) voice(u *user, packet []byte) {
 	}
 	s.mu.Lock()
 	mute, channel := !u.speaks(), u.channel
-	var to []*user
+	var to, listeners []*user
 	if !mute {
 		heard := s.heard(channel)
 		for _, o := range s.users {
@@ -617,6 +623,7 @@ func (s *Server) voice(u *user, packet []byte) {
 				to = append(to, o)
 			}
 		}
+		s.listenersOf(heard, u.session, func(o *user, _ uint32) { listeners = append(listeners, o) })
 	}
 	s.mu.Unlock()
 	if mute {
@@ -624,6 +631,15 @@ func (s *Server) voice(u *user, packet []byte) {
 	}
 	for _, o := range to {
 		o.queue(frame, true)
+	}
+	if len(listeners) > 0 {
+		a.Header = &mumbleudp.Audio_Context{Context: contextListen}
+		if body, err := proto.Marshal(&a); err == nil {
+			lf := wire.Frame(wire.TypeUDPTunnel, append([]byte{udpAudio}, body...))
+			for _, o := range listeners {
+				o.queue(lf, true)
+			}
+		}
 	}
 	if s.cfg.Mesh != nil {
 		a.Header = nil

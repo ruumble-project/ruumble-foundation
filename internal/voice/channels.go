@@ -38,7 +38,7 @@ const (
 	permTextMessage = 0x200
 
 	// Everyone, in every channel.
-	permissions = permTraverse | permEnter | permSpeak | permWhisper | permTextMessage | permSelfRegister
+	permissions = permTraverse | permEnter | permSpeak | permWhisper | permTextMessage | permSelfRegister | permListen
 	// Admins listed by certificate hash, until ACLs come (ADR-0035).
 	adminPermissions = permissions | permWrite | permMove | permMakeChannel | permLinkChannel | permRegister | permMuteDeafen | permKick | permBan
 )
@@ -173,6 +173,7 @@ func (s *Server) StoreChanged(ch store.Change) {
 				s.announce(u)
 			}
 		}
+		s.stopListening(id)
 		delete(s.channels, id)
 		s.broadcast(&mumbleproto.ChannelRemove{ChannelId: proto.Uint32(id)})
 		s.log.Info("channel removed", "id", id)

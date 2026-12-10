@@ -63,6 +63,7 @@ func (r *remote) state() *mumbleproto.UserState {
 	if s.Actor != 0 {
 		st.Actor = proto.Uint32(s.Actor)
 	}
+	st.ListeningChannelAdd = append([]uint32{}, s.ListeningChannelIds...)
 	return st
 }
 
@@ -97,22 +98,23 @@ func (s *Server) announceBy(u *user, actor uint32) {
 		return
 	}
 	s.cfg.Mesh.Announce(&nodev1.Session{
-		Session:         u.session,
-		Claim:           u.claim,
-		CertHash:        u.certHash,
-		Name:            u.name,
-		ChannelId:       u.channel,
-		SelfMute:        u.mute,
-		SelfDeaf:        u.deaf,
-		Mute:            u.smute,
-		Deaf:            u.sdeaf,
-		Suppress:        u.suppress,
-		PrioritySpeaker: u.priority,
-		ClientVersion:   u.version,
-		UserId:          userID(u.userID),
-		Address:         u.addr.To16(),
-		Actor:           actor,
-		Comment:         u.comment,
+		Session:             u.session,
+		Claim:               u.claim,
+		CertHash:            u.certHash,
+		Name:                u.name,
+		ChannelId:           u.channel,
+		SelfMute:            u.mute,
+		SelfDeaf:            u.deaf,
+		Mute:                u.smute,
+		Deaf:                u.sdeaf,
+		Suppress:            u.suppress,
+		PrioritySpeaker:     u.priority,
+		ClientVersion:       u.version,
+		UserId:              userID(u.userID),
+		Address:             u.addr.To16(),
+		Actor:               actor,
+		ListeningChannelIds: u.listeningIDs(),
+		Comment:             u.comment,
 	})
 }
 
@@ -166,8 +168,12 @@ func (s *Server) applyRemote(node uint32, ses *nodev1.Session) {
 		return
 	}
 	r := &remote{node: node, s: ses}
+	st := r.state()
+	if prev := s.remote[ses.Session]; prev != nil {
+		st.ListeningChannelRemove = listeningDiff(prev.s.ListeningChannelIds, ses.ListeningChannelIds)
+	}
 	s.remote[ses.Session] = r
-	s.broadcast(r.state())
+	s.broadcast(st)
 }
 
 // dropRemote forgets a remote session and tells local clients. Called with s.mu held.
@@ -293,6 +299,7 @@ func (s *Server) PeerVoice(node uint32, v *nodev1.Voice) {
 				to = append(to, target{o, contextNormal})
 			}
 		}
+		s.listenersOf(heard, a.SenderSession, func(o *user, ctx uint32) { to = append(to, target{o, ctx}) })
 	case *nodev1.Voice_Whisper:
 		picked := map[*user]bool{}
 		for _, id := range r.Whisper.Sessions {
