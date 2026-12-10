@@ -42,7 +42,7 @@ type Timing struct {
 }
 
 // DefaultTiming is the timing of ADR-0035.
-var DefaultTiming = Timing{Heartbeat: 1500 * time.Millisecond, Election: 1500 * time.Millisecond, LeaderLease: 750 * time.Millisecond, Wait: 2 * time.Second}
+var DefaultTiming = Timing{Heartbeat: time.Second, Election: time.Second, LeaderLease: 500 * time.Millisecond, Wait: 2 * time.Second}
 
 // Config sets up a node's Raft.
 type Config struct {
