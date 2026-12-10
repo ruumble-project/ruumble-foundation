@@ -152,7 +152,7 @@ func serve() error {
 		cfg.State = &consensus.Local{Store: st}
 	}
 	srv := voice.New(cfg)
-	st.Watch(srv.ChannelsChanged)
+	st.Watch(srv.StoreChanged)
 	meshDone := make(chan struct{})
 	if m != nil {
 		go func() {

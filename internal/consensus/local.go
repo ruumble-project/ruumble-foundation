@@ -34,5 +34,16 @@ func (l *Local) Propose(ctx context.Context, cmd *storev1.Command) (*storev1.Res
 	return l.Store.Apply(l.Store.Applied()+1, cmd)
 }
 
-// Channels returns the channel tree; with Propose, Node is the voice server's state in a cluster.
+// Channels returns the channel tree; with Propose and the user lookups, Node is the voice server's state in a cluster.
 func (n *Node) Channels() ([]store.Channel, error) { return n.store.Channels() }
+
+// UserByCert, UserByName, UserByID and RegisteredUsers read the registered users from the store.
+func (n *Node) UserByCert(h string) (store.User, bool)    { return n.store.UserByCert(h) }
+func (n *Node) UserByName(name string) (store.User, bool) { return n.store.UserByName(name) }
+func (n *Node) UserByID(id uint32) (store.User, bool)     { return n.store.UserByID(id) }
+func (n *Node) RegisteredUsers() ([]store.User, error)    { return n.store.Users() }
+
+func (l *Local) UserByCert(h string) (store.User, bool)    { return l.Store.UserByCert(h) }
+func (l *Local) UserByName(name string) (store.User, bool) { return l.Store.UserByName(name) }
+func (l *Local) UserByID(id uint32) (store.User, bool)     { return l.Store.UserByID(id) }
+func (l *Local) RegisteredUsers() ([]store.User, error)    { return l.Store.Users() }

@@ -15,6 +15,9 @@ message Command {
     CreateChannel create_channel = 10;
     UpdateChannel update_channel = 11;
     RemoveChannel remove_channel = 12;
+    RegisterUser register_user = 20;
+    UpdateUser update_user = 21;
+    UnregisterUser unregister_user = 22;
   }
 }
 
@@ -49,10 +52,33 @@ message RemoveChannel {
   uint32 channel_id = 1;
 }
 
+// Registers a certificate under a name (ADR-0036). The user id is the next free number.
+message RegisterUser {
+  string cert_hash = 1;
+  string name = 2;
+  string comment = 3;
+}
+
+// Unset fields stay as they are.
+message UpdateUser {
+  uint32 user_id = 1;
+  optional string name = 2;
+  optional string comment = 3;
+  // When the user left, and the channel they were in, for Mumble's user list.
+  optional int64 last_seen_unix_ms = 4;
+  optional uint32 last_channel = 5;
+}
+
+message UnregisterUser {
+  uint32 user_id = 1;
+}
+
 // What applying a command returned.
 message Result {
   // Empty when the command was applied.
   string error = 1;
   // A channel the command created.
   uint32 channel_id = 2;
+  // A user the command registered.
+  uint32 user_id = 3;
 }

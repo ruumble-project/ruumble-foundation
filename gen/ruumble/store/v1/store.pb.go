@@ -37,6 +37,9 @@ type Command struct {
 	//	*Command_CreateChannel
 	//	*Command_UpdateChannel
 	//	*Command_RemoveChannel
+	//	*Command_RegisterUser
+	//	*Command_UpdateUser
+	//	*Command_UnregisterUser
 	Command       isCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -127,6 +130,33 @@ func (x *Command) GetRemoveChannel() *RemoveChannel {
 	return nil
 }
 
+func (x *Command) GetRegisterUser() *RegisterUser {
+	if x != nil {
+		if x, ok := x.Command.(*Command_RegisterUser); ok {
+			return x.RegisterUser
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetUpdateUser() *UpdateUser {
+	if x != nil {
+		if x, ok := x.Command.(*Command_UpdateUser); ok {
+			return x.UpdateUser
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetUnregisterUser() *UnregisterUser {
+	if x != nil {
+		if x, ok := x.Command.(*Command_UnregisterUser); ok {
+			return x.UnregisterUser
+		}
+	}
+	return nil
+}
+
 type isCommand_Command interface {
 	isCommand_Command()
 }
@@ -143,11 +173,29 @@ type Command_RemoveChannel struct {
 	RemoveChannel *RemoveChannel `protobuf:"bytes,12,opt,name=remove_channel,json=removeChannel,proto3,oneof"`
 }
 
+type Command_RegisterUser struct {
+	RegisterUser *RegisterUser `protobuf:"bytes,20,opt,name=register_user,json=registerUser,proto3,oneof"`
+}
+
+type Command_UpdateUser struct {
+	UpdateUser *UpdateUser `protobuf:"bytes,21,opt,name=update_user,json=updateUser,proto3,oneof"`
+}
+
+type Command_UnregisterUser struct {
+	UnregisterUser *UnregisterUser `protobuf:"bytes,22,opt,name=unregister_user,json=unregisterUser,proto3,oneof"`
+}
+
 func (*Command_CreateChannel) isCommand_Command() {}
 
 func (*Command_UpdateChannel) isCommand_Command() {}
 
 func (*Command_RemoveChannel) isCommand_Command() {}
+
+func (*Command_RegisterUser) isCommand_Command() {}
+
+func (*Command_UpdateUser) isCommand_Command() {}
+
+func (*Command_UnregisterUser) isCommand_Command() {}
 
 // Who asked. Permission was checked by the node that took the request (ADR-0035: the -admins file until ACLs).
 type Actor struct {
@@ -417,20 +465,205 @@ func (x *RemoveChannel) GetChannelId() uint32 {
 	return 0
 }
 
+// Registers a certificate under a name (ADR-0036). The user id is the next free number.
+type RegisterUser struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CertHash      string                 `protobuf:"bytes,1,opt,name=cert_hash,json=certHash,proto3" json:"cert_hash,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Comment       string                 `protobuf:"bytes,3,opt,name=comment,proto3" json:"comment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterUser) Reset() {
+	*x = RegisterUser{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterUser) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterUser) ProtoMessage() {}
+
+func (x *RegisterUser) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterUser.ProtoReflect.Descriptor instead.
+func (*RegisterUser) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RegisterUser) GetCertHash() string {
+	if x != nil {
+		return x.CertHash
+	}
+	return ""
+}
+
+func (x *RegisterUser) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RegisterUser) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
+}
+
+// Unset fields stay as they are.
+type UpdateUser struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	UserId  uint32                 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Name    *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Comment *string                `protobuf:"bytes,3,opt,name=comment,proto3,oneof" json:"comment,omitempty"`
+	// When the user left, and the channel they were in, for Mumble's user list.
+	LastSeenUnixMs *int64  `protobuf:"varint,4,opt,name=last_seen_unix_ms,json=lastSeenUnixMs,proto3,oneof" json:"last_seen_unix_ms,omitempty"`
+	LastChannel    *uint32 `protobuf:"varint,5,opt,name=last_channel,json=lastChannel,proto3,oneof" json:"last_channel,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *UpdateUser) Reset() {
+	*x = UpdateUser{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateUser) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateUser) ProtoMessage() {}
+
+func (x *UpdateUser) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateUser.ProtoReflect.Descriptor instead.
+func (*UpdateUser) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UpdateUser) GetUserId() uint32 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *UpdateUser) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *UpdateUser) GetComment() string {
+	if x != nil && x.Comment != nil {
+		return *x.Comment
+	}
+	return ""
+}
+
+func (x *UpdateUser) GetLastSeenUnixMs() int64 {
+	if x != nil && x.LastSeenUnixMs != nil {
+		return *x.LastSeenUnixMs
+	}
+	return 0
+}
+
+func (x *UpdateUser) GetLastChannel() uint32 {
+	if x != nil && x.LastChannel != nil {
+		return *x.LastChannel
+	}
+	return 0
+}
+
+type UnregisterUser struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        uint32                 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnregisterUser) Reset() {
+	*x = UnregisterUser{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnregisterUser) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnregisterUser) ProtoMessage() {}
+
+func (x *UnregisterUser) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnregisterUser.ProtoReflect.Descriptor instead.
+func (*UnregisterUser) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *UnregisterUser) GetUserId() uint32 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
 // What applying a command returned.
 type Result struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty when the command was applied.
 	Error string `protobuf:"bytes,1,opt,name=error,proto3" json:"error,omitempty"`
 	// A channel the command created.
-	ChannelId     uint32 `protobuf:"varint,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	ChannelId uint32 `protobuf:"varint,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	// A user the command registered.
+	UserId        uint32 `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Result) Reset() {
 	*x = Result{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[5]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -442,7 +675,7 @@ func (x *Result) String() string {
 func (*Result) ProtoMessage() {}
 
 func (x *Result) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[5]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -455,7 +688,7 @@ func (x *Result) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Result.ProtoReflect.Descriptor instead.
 func (*Result) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{5}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Result) GetError() string {
@@ -472,11 +705,18 @@ func (x *Result) GetChannelId() uint32 {
 	return 0
 }
 
+func (x *Result) GetUserId() uint32 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
 var File_ruumble_store_v1_store_proto protoreflect.FileDescriptor
 
 const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
-	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\"\xe0\x02\n" +
+	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\"\xb5\x04\n" +
 	"\aCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12-\n" +
 	"\x13proposed_at_unix_ms\x18\x02 \x01(\x03R\x10proposedAtUnixMs\x12-\n" +
@@ -484,7 +724,11 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\x0ecreate_channel\x18\n" +
 	" \x01(\v2\x1f.ruumble.store.v1.CreateChannelH\x00R\rcreateChannel\x12H\n" +
 	"\x0eupdate_channel\x18\v \x01(\v2\x1f.ruumble.store.v1.UpdateChannelH\x00R\rupdateChannel\x12H\n" +
-	"\x0eremove_channel\x18\f \x01(\v2\x1f.ruumble.store.v1.RemoveChannelH\x00R\rremoveChannelB\t\n" +
+	"\x0eremove_channel\x18\f \x01(\v2\x1f.ruumble.store.v1.RemoveChannelH\x00R\rremoveChannel\x12E\n" +
+	"\rregister_user\x18\x14 \x01(\v2\x1e.ruumble.store.v1.RegisterUserH\x00R\fregisterUser\x12?\n" +
+	"\vupdate_user\x18\x15 \x01(\v2\x1c.ruumble.store.v1.UpdateUserH\x00R\n" +
+	"updateUser\x12K\n" +
+	"\x0funregister_user\x18\x16 \x01(\v2 .ruumble.store.v1.UnregisterUserH\x00R\x0eunregisterUserB\t\n" +
 	"\acommand\"R\n" +
 	"\x05Actor\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x18\n" +
@@ -512,11 +756,30 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\t_position\".\n" +
 	"\rRemoveChannel\x12\x1d\n" +
 	"\n" +
-	"channel_id\x18\x01 \x01(\rR\tchannelId\"=\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\"Y\n" +
+	"\fRegisterUser\x12\x1b\n" +
+	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
+	"\acomment\x18\x03 \x01(\tR\acomment\"\xf1\x01\n" +
+	"\n" +
+	"UpdateUser\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\rR\x06userId\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x1d\n" +
+	"\acomment\x18\x03 \x01(\tH\x01R\acomment\x88\x01\x01\x12.\n" +
+	"\x11last_seen_unix_ms\x18\x04 \x01(\x03H\x02R\x0elastSeenUnixMs\x88\x01\x01\x12&\n" +
+	"\flast_channel\x18\x05 \x01(\rH\x03R\vlastChannel\x88\x01\x01B\a\n" +
+	"\x05_nameB\n" +
+	"\n" +
+	"\b_commentB\x14\n" +
+	"\x12_last_seen_unix_msB\x0f\n" +
+	"\r_last_channel\")\n" +
+	"\x0eUnregisterUser\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\rR\x06userId\"V\n" +
 	"\x06Result\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\x12\x1d\n" +
 	"\n" +
-	"channel_id\x18\x02 \x01(\rR\tchannelIdB\xd0\x01\n" +
+	"channel_id\x18\x02 \x01(\rR\tchannelId\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\rR\x06userIdB\xd0\x01\n" +
 	"\x14com.ruumble.store.v1B\n" +
 	"StoreProtoP\x01ZJgithub.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1;storev1\xa2\x02\x03RSX\xaa\x02\x10Ruumble.Store.V1\xca\x02\x10Ruumble\\Store\\V1\xe2\x02\x1cRuumble\\Store\\V1\\GPBMetadata\xea\x02\x12Ruumble::Store::V1b\x06proto3"
 
@@ -532,25 +795,31 @@ func file_ruumble_store_v1_store_proto_rawDescGZIP() []byte {
 	return file_ruumble_store_v1_store_proto_rawDescData
 }
 
-var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_ruumble_store_v1_store_proto_goTypes = []any{
-	(*Command)(nil),       // 0: ruumble.store.v1.Command
-	(*Actor)(nil),         // 1: ruumble.store.v1.Actor
-	(*CreateChannel)(nil), // 2: ruumble.store.v1.CreateChannel
-	(*UpdateChannel)(nil), // 3: ruumble.store.v1.UpdateChannel
-	(*RemoveChannel)(nil), // 4: ruumble.store.v1.RemoveChannel
-	(*Result)(nil),        // 5: ruumble.store.v1.Result
+	(*Command)(nil),        // 0: ruumble.store.v1.Command
+	(*Actor)(nil),          // 1: ruumble.store.v1.Actor
+	(*CreateChannel)(nil),  // 2: ruumble.store.v1.CreateChannel
+	(*UpdateChannel)(nil),  // 3: ruumble.store.v1.UpdateChannel
+	(*RemoveChannel)(nil),  // 4: ruumble.store.v1.RemoveChannel
+	(*RegisterUser)(nil),   // 5: ruumble.store.v1.RegisterUser
+	(*UpdateUser)(nil),     // 6: ruumble.store.v1.UpdateUser
+	(*UnregisterUser)(nil), // 7: ruumble.store.v1.UnregisterUser
+	(*Result)(nil),         // 8: ruumble.store.v1.Result
 }
 var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	1, // 0: ruumble.store.v1.Command.actor:type_name -> ruumble.store.v1.Actor
 	2, // 1: ruumble.store.v1.Command.create_channel:type_name -> ruumble.store.v1.CreateChannel
 	3, // 2: ruumble.store.v1.Command.update_channel:type_name -> ruumble.store.v1.UpdateChannel
 	4, // 3: ruumble.store.v1.Command.remove_channel:type_name -> ruumble.store.v1.RemoveChannel
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	5, // 4: ruumble.store.v1.Command.register_user:type_name -> ruumble.store.v1.RegisterUser
+	6, // 5: ruumble.store.v1.Command.update_user:type_name -> ruumble.store.v1.UpdateUser
+	7, // 6: ruumble.store.v1.Command.unregister_user:type_name -> ruumble.store.v1.UnregisterUser
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_store_v1_store_proto_init() }
@@ -562,15 +831,19 @@ func file_ruumble_store_v1_store_proto_init() {
 		(*Command_CreateChannel)(nil),
 		(*Command_UpdateChannel)(nil),
 		(*Command_RemoveChannel)(nil),
+		(*Command_RegisterUser)(nil),
+		(*Command_UpdateUser)(nil),
+		(*Command_UnregisterUser)(nil),
 	}
 	file_ruumble_store_v1_store_proto_msgTypes[3].OneofWrappers = []any{}
+	file_ruumble_store_v1_store_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_store_v1_store_proto_rawDesc), len(file_ruumble_store_v1_store_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

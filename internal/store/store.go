@@ -51,6 +51,9 @@ type Change struct {
 	MoveTo map[uint32]uint32
 	// Reset says the whole store was replaced by a snapshot: read the tree anew.
 	Reset bool
+	// Registered users created or changed, in their new state, and removed (ADR-0036).
+	Users        []User
+	UsersRemoved []uint32
 }
 
 // Store is one node's store.
@@ -94,7 +97,7 @@ func (s *Store) open() error {
 		return err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + usersSchema); err != nil {
 		db.Close()
 		return fmt.Errorf("store %s: %w", s.path, err)
 	}
@@ -237,7 +240,7 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 	s.release()
 	watch := s.watch
 	s.mu.Unlock()
-	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0) {
+	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0) {
 		watch(change)
 	}
 	return res, nil
@@ -251,6 +254,12 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return updateChannel(tx, c.UpdateChannel)
 	case *storev1.Command_RemoveChannel:
 		return removeChannel(tx, c.RemoveChannel)
+	case *storev1.Command_RegisterUser:
+		return registerUser(tx, c.RegisterUser)
+	case *storev1.Command_UpdateUser:
+		return updateUser(tx, c.UpdateUser)
+	case *storev1.Command_UnregisterUser:
+		return unregisterUser(tx, c.UnregisterUser)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)

@@ -25,6 +25,7 @@ import (
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleudp"
 	nodev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/node/v1"
+	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
 	"github.com/ruumble-project/ruumble-foundation/internal/wire"
 )
@@ -159,6 +160,9 @@ type user struct {
 	channel  uint32
 	mute     bool
 	deaf     bool
+	comment  string
+	// userID is the registered user's number, 0 when not registered (ADR-0036).
+	userID uint32
 	// replaced is set when another node took the session over; leaving then announces nothing.
 	replaced bool
 
@@ -211,13 +215,23 @@ func (u *user) write() {
 }
 
 func (u *user) state() *mumbleproto.UserState {
-	return &mumbleproto.UserState{
+	st := &mumbleproto.UserState{
 		Session:   proto.Uint32(u.session),
 		Name:      proto.String(u.name),
 		ChannelId: proto.Uint32(u.channel),
 		SelfMute:  proto.Bool(u.mute),
 		SelfDeaf:  proto.Bool(u.deaf),
 	}
+	if u.userID != 0 {
+		st.UserId = proto.Uint32(u.userID)
+	}
+	if u.certHash != "" {
+		st.Hash = proto.String(u.certHash)
+	}
+	if u.comment != "" {
+		st.Comment = proto.String(u.comment)
+	}
+	return st
 }
 
 var errRejected = errors.New("rejected")
@@ -314,6 +328,13 @@ func (s *Server) reject(u *user, t mumbleproto.Reject_RejectType, reason string)
 // join registers the user and sends it the server's state. Both happen under the lock, so the user's queue sees
 // every later change after the state it starts from.
 func (s *Server) join(u *user) bool {
+	// A registered certificate connects under its registered name; a registered name is its certificate's only.
+	if reg, ok := s.registered(u.certHash); ok {
+		u.userID, u.name, u.comment = reg.ID, reg.Name, reg.Comment
+	} else if owner := s.nameOwner(u.name); owner != "" {
+		s.reject(u, mumbleproto.Reject_WrongUserPW, "That name is registered. Connect with its certificate, or choose another name.")
+		return false
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.minority {
@@ -381,6 +402,7 @@ func (s *Server) leave(u *user) {
 	defer s.mu.Unlock()
 	delete(s.users, u.session)
 	s.log.Info("user left", "session", u.session, "name", u.name)
+	s.remember(u)
 	if u.replaced {
 		// The session lives on at another node; local clients keep seeing it from there.
 		return
@@ -424,6 +446,16 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 		if proto.Unmarshal(body, &m) == nil {
 			s.textMessage(u, &m)
 		}
+	case wire.TypeUserList:
+		var l mumbleproto.UserList
+		if proto.Unmarshal(body, &l) == nil {
+			s.userList(u, &l)
+		}
+	case wire.TypeQueryUsers:
+		var q mumbleproto.QueryUsers
+		if proto.Unmarshal(body, &q) == nil {
+			s.queryUsers(u, &q)
+		}
 	case wire.TypeChannelRemove:
 		var rm mumbleproto.ChannelRemove
 		if proto.Unmarshal(body, &rm) == nil {
@@ -436,6 +468,15 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 // userState applies what a client may change about itself: self mute, self deaf and the channel it is in. Changes
 // to others come with ACLs.
 func (s *Server) userState(u *user, st *mumbleproto.UserState) {
+	// Registering: Mumble sends the session to register and a user id.
+	if st.UserId != nil {
+		target := u.session
+		if st.Session != nil {
+			target = st.GetSession()
+		}
+		s.register(u, target)
+		return
+	}
 	if st.Session != nil && st.GetSession() != u.session {
 		u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_Permission.Enum(), Session: proto.Uint32(st.GetSession())})
 		return
@@ -461,6 +502,18 @@ func (s *Server) userState(u *user, st *mumbleproto.UserState) {
 		}
 		out.SelfMute = proto.Bool(u.mute)
 		changed = true
+	}
+	if st.Comment != nil && st.GetComment() != u.comment {
+		if len(st.GetComment()) > 5000 {
+			u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_TextTooLong.Enum(), Session: proto.Uint32(u.session)})
+		} else {
+			u.comment = st.GetComment()
+			out.Comment = proto.String(u.comment)
+			changed = true
+			if u.userID != 0 && s.cfg.State != nil {
+				s.propose(u, &storev1.Command{Command: &storev1.Command_UpdateUser{UpdateUser: &storev1.UpdateUser{UserId: u.userID, Comment: proto.String(u.comment)}}})
+			}
+		}
 	}
 	if st.ChannelId != nil {
 		if s.moveSelf(u, st.GetChannelId()) {

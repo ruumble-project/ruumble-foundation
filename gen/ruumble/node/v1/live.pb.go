@@ -154,6 +154,8 @@ type Session struct {
 	ClientVersion uint64 `protobuf:"varint,15,opt,name=client_version,json=clientVersion,proto3" json:"client_version,omitempty"`
 	// True for Ruumble Client, which can move between nodes without a reconnect.
 	RuumbleClient bool `protobuf:"varint,16,opt,name=ruumble_client,json=ruumbleClient,proto3" json:"ruumble_client,omitempty"`
+	// The user's comment (HTML, at most 5000 characters). For registered users it is stored too (ADR-0036).
+	Comment       string `protobuf:"bytes,17,opt,name=comment,proto3" json:"comment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -298,6 +300,13 @@ func (x *Session) GetRuumbleClient() bool {
 		return x.RuumbleClient
 	}
 	return false
+}
+
+func (x *Session) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
 }
 
 // All sessions homed on the sending node, and its status. Sent once on every new connection, after Hello.
@@ -797,7 +806,7 @@ var File_ruumble_node_v1_live_proto protoreflect.FileDescriptor
 
 const file_ruumble_node_v1_live_proto_rawDesc = "" +
 	"\n" +
-	"\x1aruumble/node/v1/live.proto\x12\x0fruumble.node.v1\x1a ruumble/foundation/v1/live.proto\x1a\x1bruumble/node/v1/voice.proto\"\xfc\x03\n" +
+	"\x1aruumble/node/v1/live.proto\x12\x0fruumble.node.v1\x1a ruumble/foundation/v1/live.proto\x1a\x1bruumble/node/v1/voice.proto\"\x96\x04\n" +
 	"\aSession\x12\x18\n" +
 	"\asession\x18\x01 \x01(\rR\asession\x12\x14\n" +
 	"\x05claim\x18\x02 \x01(\x04R\x05claim\x12\x1b\n" +
@@ -816,7 +825,8 @@ const file_ruumble_node_v1_live_proto_rawDesc = "" +
 	"\x10priority_speaker\x18\r \x01(\bR\x0fprioritySpeaker\x12\x1c\n" +
 	"\trecording\x18\x0e \x01(\bR\trecording\x12%\n" +
 	"\x0eclient_version\x18\x0f \x01(\x04R\rclientVersion\x12%\n" +
-	"\x0eruumble_client\x18\x10 \x01(\bR\rruumbleClientB\n" +
+	"\x0eruumble_client\x18\x10 \x01(\bR\rruumbleClient\x12\x18\n" +
+	"\acomment\x18\x11 \x01(\tR\acommentB\n" +
 	"\n" +
 	"\b_user_id\"z\n" +
 	"\x04Sync\x124\n" +

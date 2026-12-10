@@ -34,6 +34,8 @@ message Session {
   uint64 client_version = 15;
   // True for Ruumble Client, which can move between nodes without a reconnect.
   bool ruumble_client = 16;
+  // The user's comment (HTML, at most 5000 characters). For registered users it is stored too (ADR-0036).
+  string comment = 17;
 }
 
 // All sessions homed on the sending node, and its status. Sent once on every new connection, after Hello.

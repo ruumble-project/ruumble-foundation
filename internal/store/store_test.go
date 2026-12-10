@@ -177,3 +177,36 @@ func TestRepeatedCommandAppliedOnce(t *testing.T) {
 		t.Errorf("channels %v, applied %d", got, s.Applied())
 	}
 }
+
+func reg(hash, name string) *storev1.Command {
+	return &storev1.Command{Command: &storev1.Command_RegisterUser{RegisterUser: &storev1.RegisterUser{CertHash: hash, Name: name}}}
+}
+
+func TestRegisteredUsers(t *testing.T) {
+	s := open(t)
+	if r := mustApply(t, s, 1, reg("aa", "Alice")); r.UserId != 1 || r.Error != "" {
+		t.Fatalf("got %+v", r)
+	}
+	if r := mustApply(t, s, 2, reg("bb", "alice")); r.Error == "" {
+		t.Error("the same name in another case was registered twice")
+	}
+	if r := mustApply(t, s, 3, reg("aa", "Other")); r.Error == "" {
+		t.Error("a certificate was registered twice")
+	}
+	if r := mustApply(t, s, 4, reg("", "Nobody")); r.Error == "" {
+		t.Error("a client without certificate was registered")
+	}
+	mustApply(t, s, 5, &storev1.Command{Command: &storev1.Command_UpdateUser{UpdateUser: &storev1.UpdateUser{UserId: 1, Comment: proto.String("hi"), LastChannel: proto.Uint32(3)}}})
+	if u, ok := s.UserByName("ALICE"); !ok || u.CertHash != "aa" || u.Comment != "hi" || u.LastChannel != 3 {
+		t.Errorf("by name: %+v, %v", u, ok)
+	}
+	if u, ok := s.UserByCert("aa"); !ok || u.ID != 1 {
+		t.Errorf("by cert: %+v", u)
+	}
+	var got Change
+	s.Watch(func(c Change) { got = c })
+	mustApply(t, s, 6, &storev1.Command{Command: &storev1.Command_UnregisterUser{UnregisterUser: &storev1.UnregisterUser{UserId: 1}}})
+	if _, ok := s.UserByID(1); ok || len(got.UsersRemoved) != 1 {
+		t.Errorf("still registered, change %+v", got)
+	}
+}

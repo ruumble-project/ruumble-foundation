@@ -55,6 +55,9 @@ func (r *remote) state() *mumbleproto.UserState {
 	if s.CertHash != "" {
 		st.Hash = proto.String(s.CertHash)
 	}
+	if s.Comment != "" {
+		st.Comment = proto.String(s.Comment)
+	}
 	return st
 }
 
@@ -94,6 +97,8 @@ func (s *Server) announce(u *user) {
 		SelfMute:      u.mute,
 		SelfDeaf:      u.deaf,
 		ClientVersion: u.version,
+		UserId:        userID(u.userID),
+		Comment:       u.comment,
 	})
 }
 
@@ -365,3 +370,11 @@ func (s *seen) forget(sender uint32) {
 
 // randomCounter is where a node's session counter starts.
 func randomCounter() uint32 { return rand.Uint32N(1 << 24) }
+
+// userID is a registered user's number for the live state: unset when not registered (ADR-0036).
+func userID(id uint32) *uint32 {
+	if id == 0 {
+		return nil
+	}
+	return proto.Uint32(id)
+}

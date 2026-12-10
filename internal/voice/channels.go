@@ -17,6 +17,11 @@ import (
 type State interface {
 	Channels() ([]store.Channel, error)
 	Propose(ctx context.Context, cmd *storev1.Command) (*storev1.Result, error)
+	// Registered users (ADR-0036).
+	UserByCert(hash string) (store.User, bool)
+	UserByName(name string) (store.User, bool)
+	UserByID(id uint32) (store.User, bool)
+	RegisteredUsers() ([]store.User, error)
 }
 
 // Mumble's permission bits that the node grants.
@@ -32,9 +37,9 @@ const (
 	permTextMessage = 0x200
 
 	// Everyone, in every channel.
-	permissions = permTraverse | permEnter | permSpeak | permWhisper | permTextMessage
+	permissions = permTraverse | permEnter | permSpeak | permWhisper | permTextMessage | permSelfRegister
 	// Admins listed by certificate hash, until ACLs come (ADR-0035).
-	adminPermissions = permissions | permWrite | permMove | permMakeChannel | permLinkChannel
+	adminPermissions = permissions | permWrite | permMove | permMakeChannel | permLinkChannel | permRegister
 )
 
 const proposeTimeout = 5 * time.Second
@@ -137,11 +142,12 @@ func (s *Server) heard(channel uint32) map[uint32]bool {
 	return out
 }
 
-// ChannelsChanged is told by the store after every change: clients get the new state, and local users in removed
-// channels move to where the store says.
-func (s *Server) ChannelsChanged(ch store.Change) {
+// StoreChanged is told by the store after every change: clients get the new state, local users in removed channels
+// move to where the store says, and local users whose registration changed take it over.
+func (s *Server) StoreChanged(ch store.Change) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.usersChanged(ch)
 	if ch.Reset {
 		s.loadChannels()
 		for _, u := range s.users {

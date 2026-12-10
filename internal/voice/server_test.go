@@ -44,7 +44,7 @@ func start(t *testing.T) (*Server, string) {
 		State:  &consensus.Local{Store: st},
 		Admins: map[string]bool{adminHash(t): true},
 	})
-	st.Watch(s.ChannelsChanged)
+	st.Watch(s.StoreChanged)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go s.Serve(ctx, ln)
