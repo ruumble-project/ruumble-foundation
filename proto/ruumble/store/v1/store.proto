@@ -1,0 +1,58 @@
+// The entries of the foundation's Raft log (ADR-0035). Owned by the foundation, not synced from the spec: only the
+// foundation reads them. Fields are only added, so two neighbouring versions apply the same log.
+syntax = "proto3";
+
+package ruumble.store.v1;
+
+// One log entry: a command, stamped before Raft by the node that took the request. Applying it uses nothing else.
+message Command {
+  // Random, 16 bytes, made by the node that took the request.
+  bytes id = 1;
+  // Time the request was taken, in milliseconds since the epoch.
+  int64 proposed_at_unix_ms = 2;
+  Actor actor = 3;
+  oneof command {
+    CreateChannel create_channel = 10;
+    UpdateChannel update_channel = 11;
+    RemoveChannel remove_channel = 12;
+  }
+}
+
+// Who asked. Permission was checked by the node that took the request (ADR-0035: the -admins file until ACLs).
+message Actor {
+  string cert_hash = 1;
+  uint32 session = 2;
+  string name = 3;
+}
+
+message CreateChannel {
+  uint32 parent_id = 1;
+  string name = 2;
+  string description = 3;
+  int32 position = 4;
+}
+
+// Unset fields stay as they are.
+message UpdateChannel {
+  uint32 channel_id = 1;
+  optional uint32 parent_id = 2;
+  optional string name = 3;
+  optional string description = 4;
+  optional int32 position = 5;
+  // Links to add and to remove; links are symmetric.
+  repeated uint32 link_add = 6;
+  repeated uint32 link_remove = 7;
+}
+
+// Removes the channel and everything below it. Users in them move to the parent of the removed channel.
+message RemoveChannel {
+  uint32 channel_id = 1;
+}
+
+// What applying a command returned.
+message Result {
+  // Empty when the command was applied.
+  string error = 1;
+  // A channel the command created.
+  uint32 channel_id = 2;
+}

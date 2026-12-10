@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -15,7 +16,9 @@ import (
 
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
 	"github.com/ruumble-project/ruumble-foundation/internal/certs"
+	"github.com/ruumble-project/ruumble-foundation/internal/consensus"
 	"github.com/ruumble-project/ruumble-foundation/internal/mesh"
+	"github.com/ruumble-project/ruumble-foundation/internal/store"
 	"github.com/ruumble-project/ruumble-foundation/internal/wire"
 )
 
@@ -60,14 +63,32 @@ func cluster(t *testing.T, n int) []*node {
 		if err != nil {
 			t.Fatal(err)
 		}
+		dir := t.TempDir()
+		st, err := store.Open(filepath.Join(dir, "store.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var voters []uint32
+		for _, p := range peers {
+			voters = append(voters, p.Number)
+		}
+		rn, err := consensus.New(consensus.Config{Self: uint32(i + 1), Voters: voters, Dir: filepath.Join(dir, "raft"), Mesh: m, Store: st, Log: quiet,
+			Timing: consensus.Timing{Heartbeat: 300 * time.Millisecond, Election: 300 * time.Millisecond, LeaderLease: 150 * time.Millisecond, Wait: 2 * time.Second}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { rn.Shutdown(); st.Close() })
 		cert, _ := certs.SelfSigned("mumble")
 		srv := New(Config{
-			TLS:   &tls.Config{Certificates: []tls.Certificate{cert}},
-			Log:   quiet,
-			Node:  uint32(i + 1),
-			Mesh:  m,
-			Grace: 300 * time.Millisecond,
+			TLS:    &tls.Config{Certificates: []tls.Certificate{cert}, ClientAuth: tls.RequestClientCert},
+			Log:    quiet,
+			Node:   uint32(i + 1),
+			Mesh:   m,
+			Grace:  300 * time.Millisecond,
+			State:  rn,
+			Admins: map[string]bool{adminHash(t): true},
 		})
+		st.Watch(srv.ChannelsChanged)
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)

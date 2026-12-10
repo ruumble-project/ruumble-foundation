@@ -266,8 +266,9 @@ func (s *Server) PeerVoice(node uint32, v *nodev1.Voice) {
 	s.mu.Lock()
 	switch r := v.Route.(type) {
 	case *nodev1.Voice_ChannelId:
+		heard := s.heard(r.ChannelId)
 		for _, o := range s.users {
-			if o.session != a.SenderSession && o.channel == r.ChannelId && !o.deaf {
+			if o.session != a.SenderSession && heard[o.channel] && !o.deaf {
 				to = append(to, target{o, contextNormal})
 			}
 		}

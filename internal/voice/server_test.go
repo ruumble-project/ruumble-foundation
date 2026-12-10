@@ -2,10 +2,14 @@ package voice
 
 import (
 	"context"
+	"crypto/sha1"
 	"crypto/tls"
+	"encoding/hex"
 	"io"
 	"log/slog"
 	"net"
+	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,6 +18,8 @@ import (
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleudp"
 	"github.com/ruumble-project/ruumble-foundation/internal/certs"
+	"github.com/ruumble-project/ruumble-foundation/internal/consensus"
+	"github.com/ruumble-project/ruumble-foundation/internal/store"
 	"github.com/ruumble-project/ruumble-foundation/internal/wire"
 )
 
@@ -27,10 +33,18 @@ func start(t *testing.T) (*Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	st, err := store.Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
 	s := New(Config{
-		TLS: &tls.Config{Certificates: []tls.Certificate{cert}},
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		TLS:    &tls.Config{Certificates: []tls.Certificate{cert}, ClientAuth: tls.RequestClientCert},
+		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
+		State:  &consensus.Local{Store: st},
+		Admins: map[string]bool{adminHash(t): true},
 	})
+	st.Watch(s.ChannelsChanged)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go s.Serve(ctx, ln)
@@ -42,9 +56,30 @@ type client struct {
 	conn *tls.Conn
 }
 
-func dial(t *testing.T, addr string) *client {
+var (
+	adminOnce sync.Once
+	adminCrt  tls.Certificate
+)
+
+// adminCert is the client certificate the test servers list as admin.
+func adminCert(t *testing.T) tls.Certificate {
+	adminOnce.Do(func() {
+		var err error
+		if adminCrt, err = certs.SelfSigned("admin"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	return adminCrt
+}
+
+func adminHash(t *testing.T) string {
+	sum := sha1.Sum(adminCert(t).Certificate[0])
+	return hex.EncodeToString(sum[:])
+}
+
+func dial(t *testing.T, addr string, cert ...tls.Certificate) *client {
 	t.Helper()
-	conn, err := tls.Dial("tcp", addr, &tls.Config{InsecureSkipVerify: true})
+	conn, err := tls.Dial("tcp", addr, &tls.Config{InsecureSkipVerify: true, Certificates: cert})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,10 +125,10 @@ func (c *client) hello(v2 uint64, name string) {
 	c.send(&mumbleproto.Authenticate{Username: proto.String(name), Opus: proto.Bool(true)})
 }
 
-// join connects as name and returns the session from ServerSync.
-func join(t *testing.T, addr, name string) (*client, uint32) {
+// join connects as name and returns the session from ServerSync; with cert, as the owner of that certificate.
+func join(t *testing.T, addr, name string, cert ...tls.Certificate) (*client, uint32) {
 	t.Helper()
-	c := dial(t, addr)
+	c := dial(t, addr, cert...)
 	c.hello(1<<48|6<<32, name)
 	var sync mumbleproto.ServerSync
 	if err := proto.Unmarshal(c.until(wire.TypeServerSync), &sync); err != nil {

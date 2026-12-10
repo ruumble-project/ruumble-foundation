@@ -16,6 +16,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"sync"
@@ -116,6 +117,8 @@ type Mesh struct {
 
 	tooLarge atomic.Uint64
 	changed  chan struct{} // a link came or went; see watchMajority
+
+	handlers map[nodev1.StreamKind]func(peer uint32, conn net.Conn)
 }
 
 // PinOf is the pin of a certificate: the SHA-256 of its public key, hex encoded.
@@ -136,14 +139,15 @@ func New(cfg Config, pc net.PacketConn) (*Mesh, error) {
 		cfg.Log = slog.Default()
 	}
 	m := &Mesh{
-		cfg:     cfg,
-		log:     cfg.Log,
-		nodes:   map[uint32]Peer{},
-		pins:    map[string]Peer{},
-		local:   map[uint32]*nodev1.Session{},
-		status:  nodev1.NodeState_NODE_STATE_SERVING,
-		links:   map[uint32]*link{},
-		changed: make(chan struct{}, 1),
+		cfg:      cfg,
+		log:      cfg.Log,
+		nodes:    map[uint32]Peer{},
+		pins:     map[string]Peer{},
+		local:    map[uint32]*nodev1.Session{},
+		status:   nodev1.NodeState_NODE_STATE_SERVING,
+		links:    map[uint32]*link{},
+		changed:  make(chan struct{}, 1),
+		handlers: map[nodev1.StreamKind]func(uint32, net.Conn){},
 	}
 	for _, p := range cfg.Nodes {
 		if p.Number < 1 || p.Number > 255 {
@@ -404,6 +408,7 @@ func (m *Mesh) run(ctx context.Context, conn *quic.Conn, p Peer, dialer bool, h 
 	go m.write(l, st)
 	go m.datagrams(ctx, l, h)
 	go m.ping(l)
+	go m.streams(ctx, l)
 	m.control(l, r, read, h)
 
 	l.close(codeDone, "")
@@ -627,3 +632,91 @@ func (m *Mesh) Peers() []PeerInfo {
 
 // TooLarge is the number of voice frames dropped because they did not fit a datagram.
 func (m *Mesh) TooLarge() uint64 { return m.tooLarge.Load() }
+
+// Handle registers what to do with streams of kind that peers open (ADR-0035: Raft and commands). Call it before
+// Run. The handler owns the connection and closes it.
+func (m *Mesh) Handle(kind nodev1.StreamKind, f func(peer uint32, conn net.Conn)) {
+	m.handlers[kind] = f
+}
+
+// OpenStream opens a stream of kind to peer on the existing connection. It fails while there is none.
+func (m *Mesh) OpenStream(ctx context.Context, peer uint32, kind nodev1.StreamKind) (net.Conn, error) {
+	m.mu.RLock()
+	l := m.links[peer]
+	m.mu.RUnlock()
+	if l == nil {
+		return nil, fmt.Errorf("no connection to node %d", peer)
+	}
+	st, err := l.conn.OpenStreamSync(ctx)
+	if err != nil {
+		return nil, err
+	}
+	st.SetWriteDeadline(time.Now().Add(writeTimeout))
+	if _, err := protodelim.MarshalTo(st, &nodev1.StreamHeader{Kind: kind}); err != nil {
+		st.CancelRead(0)
+		st.Close()
+		return nil, err
+	}
+	st.SetWriteDeadline(time.Time{})
+	return &streamConn{Stream: st, local: NodeAddr(m.self.Number), remote: NodeAddr(peer)}, nil
+}
+
+// streams accepts the streams a peer opens after the control stream and hands them to their handler.
+func (m *Mesh) streams(ctx context.Context, l *link) {
+	for {
+		st, err := l.conn.AcceptStream(ctx)
+		if err != nil {
+			return
+		}
+		go func() {
+			var hdr nodev1.StreamHeader
+			st.SetReadDeadline(time.Now().Add(handshakeTimeout))
+			// Byte by byte: whatever follows the header belongs to the handler.
+			if err := (protodelim.UnmarshalOptions{MaxSize: 64}).UnmarshalFrom(byteReader{st}, &hdr); err != nil {
+				st.CancelRead(0)
+				st.Close()
+				return
+			}
+			st.SetReadDeadline(time.Time{})
+			f := m.handlers[hdr.Kind]
+			if f == nil {
+				m.log.Debug("stream of an unknown kind", "peer", l.peer.Name, "kind", hdr.Kind)
+				st.CancelRead(0)
+				st.Close()
+				return
+			}
+			f(l.peer.Number, &streamConn{Stream: st, local: NodeAddr(m.self.Number), remote: NodeAddr(l.peer.Number)})
+		}()
+	}
+}
+
+// NodeAddr is a node as a network address: its number.
+type NodeAddr uint32
+
+func (a NodeAddr) Network() string { return "ruumble-node" }
+func (a NodeAddr) String() string  { return fmt.Sprint(uint32(a)) }
+
+// streamConn is a QUIC stream as a net.Conn.
+type streamConn struct {
+	*quic.Stream
+	local, remote net.Addr
+}
+
+func (c *streamConn) LocalAddr() net.Addr  { return c.local }
+func (c *streamConn) RemoteAddr() net.Addr { return c.remote }
+
+// Close ends both directions; a QUIC stream's own Close only ends writing.
+func (c *streamConn) Close() error {
+	c.Stream.CancelRead(0)
+	return c.Stream.Close()
+}
+
+type byteReader struct{ r io.Reader }
+
+func (b byteReader) Read(p []byte) (int, error) { return b.r.Read(p) }
+
+func (b byteReader) ReadByte() (byte, error) {
+	var one [1]byte
+	_, err := io.ReadFull(b.r, one[:])
+	return one[0], err
+}

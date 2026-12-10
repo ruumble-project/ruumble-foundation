@@ -14,7 +14,39 @@ enum StreamKind {
   STREAM_KIND_UNSPECIFIED = 0;
   // Opened once by the dialer right after the handshake; carries ControlFrame both ways.
   STREAM_KIND_CONTROL = 1;
-  // Raft and blob transfer get their kinds when they are specified.
+  // One Raft connection (ADR-0035): hashicorp/raft's own messages follow the header, not framed by this package.
+  STREAM_KIND_RAFT = 2;
+  // A command sent to the leader (ADR-0035): one CommandRequest, then one CommandResponse, then the stream ends.
+  STREAM_KIND_COMMAND = 3;
+  // Blob transfer gets its kind when it is specified.
+}
+
+// A command a follower hands to the leader to append to the Raft log (ADR-0035).
+message CommandRequest {
+  // The foundation's log entry (ruumble.store.v1.Command), stamped with id and time by the node that took the
+  // request. Kept as bytes: only the foundation reads it, and it is not part of the spec.
+  bytes command = 1;
+}
+
+message CommandResponse {
+  // Log index of the entry; the asking node answers its caller once it has applied this index itself.
+  uint64 index = 1;
+  // Raft term of the leader that appended it.
+  uint64 term = 2;
+  // What applying the command returned (ruumble.store.v1.Result), as bytes like the command.
+  bytes result = 3;
+  // Set when the command was not appended; index and result are then empty.
+  CommandError error = 4;
+}
+
+enum CommandError {
+  COMMAND_ERROR_UNSPECIFIED = 0;
+  // The receiving node is not the leader (any more); ask again after the next election.
+  COMMAND_ERROR_NOT_LEADER = 1;
+  // The leader could not commit in time, e.g. it lost the majority.
+  COMMAND_ERROR_UNAVAILABLE = 2;
+  // The command could not be read.
+  COMMAND_ERROR_INVALID = 3;
 }
 
 // First message on every stream.

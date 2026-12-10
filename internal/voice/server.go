@@ -25,6 +25,7 @@ import (
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleudp"
 	nodev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/node/v1"
+	"github.com/ruumble-project/ruumble-foundation/internal/store"
 	"github.com/ruumble-project/ruumble-foundation/internal/wire"
 )
 
@@ -43,9 +44,6 @@ const (
 	// Messages queued for one client; a client this far behind loses voice, then the connection.
 	queueLen = 512
 )
-
-// Permissions granted in the root channel for now: traverse, enter, speak, whisper, text message.
-const permissions = 0x2 | 0x4 | 0x8 | 0x100 | 0x200
 
 // First byte of a voice packet in the Protobuf format.
 const udpAudio = 0
@@ -69,6 +67,10 @@ type Config struct {
 	Mesh Interconnect
 	// Grace is how long the sessions of a lost peer stay visible (ADR-0032). Defaults to 10 s.
 	Grace time.Duration
+	// State holds the channel tree and changes it (ADR-0035); nil keeps the root channel only.
+	State State
+	// Admins are certificate hashes that may change channels until ACLs come (ADR-0035).
+	Admins map[string]bool
 }
 
 // Server holds the users connected to this node.
@@ -84,6 +86,7 @@ type Server struct {
 	seen    seen
 	// minority is set while the node sees no majority of the cluster: it takes no clients (ADR-0032).
 	minority bool
+	channels map[uint32]store.Channel
 }
 
 // New makes a server; Serve starts it.
@@ -101,7 +104,7 @@ func New(cfg Config) *Server {
 	if cfg.Grace == 0 {
 		cfg.Grace = 10 * time.Second
 	}
-	return &Server{
+	s := &Server{
 		cfg:     cfg,
 		log:     log,
 		counter: randomCounter(),
@@ -111,6 +114,8 @@ func New(cfg Config) *Server {
 		// In a cluster the node takes clients once the mesh reports a majority.
 		minority: cfg.Mesh != nil,
 	}
+	s.loadChannels()
+	return s
 }
 
 // Serve accepts clients on ln until ctx ends.
@@ -342,7 +347,7 @@ func (s *Server) join(u *user) bool {
 	// unanswered and it talks through the tunnel.
 	u.send(cryptSetup())
 	u.send(&mumbleproto.CodecVersion{Alpha: proto.Int32(-2147483637), Beta: proto.Int32(0), PreferAlpha: proto.Bool(true), Opus: proto.Bool(true)})
-	u.send(&mumbleproto.ChannelState{ChannelId: proto.Uint32(0), Name: proto.String("Root"), Position: proto.Int32(0)})
+	s.sendChannels(u)
 	for _, o := range s.users {
 		u.send(o.state())
 	}
@@ -353,7 +358,7 @@ func (s *Server) join(u *user) bool {
 		Session:      proto.Uint32(u.session),
 		MaxBandwidth: proto.Uint32(s.cfg.MaxBandwidth),
 		WelcomeText:  proto.String(s.cfg.Welcome),
-		Permissions:  proto.Uint64(permissions),
+		Permissions:  proto.Uint64(uint64(s.permissionsOf(u))),
 	})
 	u.send(&mumbleproto.ServerConfig{
 		MaxBandwidth:       proto.Uint32(s.cfg.MaxBandwidth),
@@ -407,14 +412,24 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 	case wire.TypePermissionQuery:
 		var q mumbleproto.PermissionQuery
 		if proto.Unmarshal(body, &q) == nil {
-			u.send(&mumbleproto.PermissionQuery{ChannelId: proto.Uint32(q.GetChannelId()), Permissions: proto.Uint32(permissions)})
+			u.send(&mumbleproto.PermissionQuery{ChannelId: proto.Uint32(q.GetChannelId()), Permissions: proto.Uint32(s.permissionsOf(u))})
+		}
+	case wire.TypeChannelState:
+		var st mumbleproto.ChannelState
+		if proto.Unmarshal(body, &st) == nil {
+			s.channelStateFrom(u, &st)
+		}
+	case wire.TypeChannelRemove:
+		var rm mumbleproto.ChannelRemove
+		if proto.Unmarshal(body, &rm) == nil {
+			s.channelRemove(u, &rm)
 		}
 	}
 	// Other messages are not supported yet and ignored.
 }
 
-// userState applies what a client may change about itself: self mute and self deaf. Moving between channels comes
-// with channels.
+// userState applies what a client may change about itself: self mute, self deaf and the channel it is in. Changes
+// to others come with ACLs.
 func (s *Server) userState(u *user, st *mumbleproto.UserState) {
 	if st.Session != nil && st.GetSession() != u.session {
 		u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_Permission.Enum(), Session: proto.Uint32(st.GetSession())})
@@ -441,6 +456,14 @@ func (s *Server) userState(u *user, st *mumbleproto.UserState) {
 		}
 		out.SelfMute = proto.Bool(u.mute)
 		changed = true
+	}
+	if st.ChannelId != nil {
+		if s.moveSelf(u, st.GetChannelId()) {
+			out.ChannelId = proto.Uint32(u.channel)
+			changed = true
+		} else if _, ok := s.channels[st.GetChannelId()]; !ok {
+			denied(u, st.GetChannelId(), permEnter)
+		}
 	}
 	if !changed {
 		return
@@ -483,8 +506,9 @@ func (s *Server) voice(u *user, packet []byte) {
 	mute, channel := u.mute, u.channel
 	var to []*user
 	if !mute {
+		heard := s.heard(channel)
 		for _, o := range s.users {
-			if o != u && o.channel == channel && !o.deaf {
+			if o != u && heard[o.channel] && !o.deaf {
 				to = append(to, o)
 			}
 		}

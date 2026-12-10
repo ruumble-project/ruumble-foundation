@@ -101,7 +101,7 @@ type testNode struct {
 	stop context.CancelFunc
 }
 
-func pair(t *testing.T) (*testNode, *testNode) {
+func pair(t *testing.T, setup ...func(*Mesh)) (*testNode, *testNode) {
 	t.Helper()
 	var peers []Peer
 	var keys []tls.Certificate
@@ -132,6 +132,9 @@ func pair(t *testing.T) (*testNode, *testNode) {
 		}, pcs[i])
 		if err != nil {
 			t.Fatal(err)
+		}
+		for _, f := range setup {
+			f(m)
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		t.Cleanup(cancel)
@@ -262,5 +265,40 @@ func TestMajorityLostAndRegained(t *testing.T) {
 	waitFor(t, "majority regained", func() bool { has, _ := last(a.rec); return has })
 	if !b.m.HasMajority() {
 		t.Error("b has no majority after healing")
+	}
+}
+
+func TestStreamsBothWays(t *testing.T) {
+	echo := func(m *Mesh) {
+		m.Handle(nodev1.StreamKind_STREAM_KIND_RAFT, func(peer uint32, c net.Conn) {
+			defer c.Close()
+			buf := make([]byte, 64)
+			n, _ := c.Read(buf)
+			fmt.Fprintf(c, "%d:%s", peer, buf[:n])
+		})
+	}
+	a, b := pair(t, echo)
+	waitFor(t, "connected", func() bool { return len(a.m.Peers()) == 1 && len(b.m.Peers()) == 1 })
+	for _, tc := range []struct {
+		from *testNode
+		to   uint32
+		want string
+	}{{a, 2, "1:hello"}, {b, 1, "2:hello"}} {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		c, err := tc.from.m.OpenStream(ctx, tc.to, nodev1.StreamKind_STREAM_KIND_RAFT)
+		cancel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Write([]byte("hello"))
+		c.SetReadDeadline(time.Now().Add(2 * time.Second))
+		got, _ := io.ReadAll(c)
+		c.Close()
+		if string(got) != tc.want || c.RemoteAddr().String() != fmt.Sprint(tc.to) {
+			t.Errorf("got %q from %v, want %q", got, c.RemoteAddr(), tc.want)
+		}
+	}
+	if _, err := a.m.OpenStream(context.Background(), 9, nodev1.StreamKind_STREAM_KIND_RAFT); err == nil {
+		t.Error("a stream to a node without a connection")
 	}
 }

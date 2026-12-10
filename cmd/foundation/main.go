@@ -1,8 +1,8 @@
 // Command foundation runs one node of Ruumble Foundation.
 //
-//	foundation -listen :64738                                  a node on its own
-//	foundation -cluster cluster.json -node 1 -node-cert n.pem -node-key n.key
-//	                                                           a node of a cluster (ADR-0032)
+//	foundation -listen :64738 -data /var/lib/ruumble          a node on its own
+//	foundation -cluster cluster.json -node 1 -node-cert n.pem -node-key n.key -data /var/lib/ruumble
+//	                                                           a node of a cluster (ADR-0032, ADR-0035)
 //	foundation -cluster cluster.json -node 3 ...                an arbiter, when the cluster file marks node 3 as one
 //	foundation keygen -cert n.pem -key n.key                   make a node key and print its pin
 //	foundation pin n.pem                                       print the pin of a node certificate
@@ -12,7 +12,11 @@
 //	{"cluster": "lab", "nodes": [{"number": 1, "name": "fsn1", "addr": "10.0.0.1:64739", "pin": "..."}, ...]}
 //
 // A node marked "arbiter": true takes no Mumble clients and gets no voice; it only counts towards the majority, so
-// two nodes that serve clients survive the loss of one of them (ADR-0032).
+// two nodes that serve clients survive the loss of one of them (ADR-0032). Every node, arbiters too, keeps the
+// stored state in -data: the store and, in a cluster, Raft's log and snapshots (ADR-0035).
+//
+// The -admins file lists certificate hashes (SHA-1, hex, as Mumble shows them), one per line; they may create,
+// change and remove channels until ACLs come.
 package main
 
 import (
@@ -28,12 +32,16 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/ruumble-project/ruumble-foundation/internal/certs"
+	"github.com/ruumble-project/ruumble-foundation/internal/consensus"
 	"github.com/ruumble-project/ruumble-foundation/internal/mesh"
+	"github.com/ruumble-project/ruumble-foundation/internal/store"
 	"github.com/ruumble-project/ruumble-foundation/internal/voice"
 )
 
@@ -73,6 +81,8 @@ func serve() error {
 	nodeCert := flag.String("node-cert", "", "certificate of this node's key for the interconnect, in PEM")
 	nodeKey := flag.String("node-key", "", "this node's key for the interconnect, in PEM")
 	meshListen := flag.String("mesh-listen", "", "UDP address for the interconnect; defaults to the port of this node's addr in the cluster file")
+	dataDir := flag.String("data", "", "directory for the stored state; needed in a cluster, a node on its own without it keeps nothing")
+	adminsPath := flag.String("admins", "", "file of certificate hashes that may change channels, one per line")
 	debugLog := flag.Bool("debug", false, "log more")
 	flag.Parse()
 
@@ -89,23 +99,60 @@ func serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	admins, err := readAdmins(*adminsPath)
+	if err != nil {
+		return err
+	}
 	cfg := voice.Config{
 		// Mumble clients present their certificate when asked; its hash identifies them.
 		TLS:     &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, ClientAuth: tls.RequestClientCert},
 		Welcome: *welcome,
 		Log:     log,
+		Admins:  admins,
 	}
+	if *dataDir == "" {
+		if *clusterPath != "" {
+			return errors.New("-cluster needs -data: a node of a cluster keeps the stored state")
+		}
+		tmp, err := os.MkdirTemp("", "ruumble-foundation-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(tmp)
+		*dataDir = tmp
+		log.Warn("no -data: channels are kept until the node stops", "dir", tmp)
+	}
+	if err := os.MkdirAll(*dataDir, 0o700); err != nil {
+		return err
+	}
+	st, err := store.Open(filepath.Join(*dataDir, "store.db"))
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
 	var m *mesh.Mesh
+	var raftNode *consensus.Node
 	arbiter := false
 	if *clusterPath != "" {
-		m, arbiter, err = startMesh(*clusterPath, uint32(*nodeNumber), *nodeCert, *nodeKey, *meshListen, log)
+		var voters []uint32
+		m, voters, arbiter, err = startMesh(*clusterPath, uint32(*nodeNumber), *nodeCert, *nodeKey, *meshListen, log)
 		if err != nil {
 			return err
 		}
 		cfg.Node = uint32(*nodeNumber)
 		cfg.Mesh = m
+		// Raft registers its streams with the mesh, so it starts before the mesh runs.
+		raftNode, err = consensus.New(consensus.Config{Self: cfg.Node, Voters: voters, Dir: filepath.Join(*dataDir, "raft"), Mesh: m, Store: st, Log: log})
+		if err != nil {
+			return fmt.Errorf("raft: %w", err)
+		}
+		cfg.State = raftNode
+	} else {
+		cfg.State = &consensus.Local{Store: st}
 	}
 	srv := voice.New(cfg)
+	st.Watch(srv.ChannelsChanged)
 	meshDone := make(chan struct{})
 	if m != nil {
 		go func() {
@@ -126,6 +173,10 @@ func serve() error {
 		case <-time.After(2 * time.Second):
 		}
 	}()
+	// Deferred after the mesh, so it runs first: Raft stops while its peers are still in reach.
+	if raftNode != nil {
+		defer raftNode.Shutdown()
+	}
 
 	if arbiter {
 		log.Info("arbiter: no Mumble clients, only the majority", "node", cfg.Node)
@@ -145,28 +196,31 @@ func serve() error {
 	return nil
 }
 
-// startMesh sets up the interconnect from the cluster file and says whether this node is an arbiter.
-func startMesh(path string, self uint32, certFile, keyFile, listen string, log *slog.Logger) (*mesh.Mesh, bool, error) {
+// startMesh sets up the interconnect from the cluster file. It returns the node numbers of the cluster (Raft's
+// voters) and whether this node is an arbiter.
+func startMesh(path string, self uint32, certFile, keyFile, listen string, log *slog.Logger) (*mesh.Mesh, []uint32, bool, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, false, err
+		return nil, nil, false, err
 	}
 	var cf clusterFile
 	if err := json.Unmarshal(b, &cf); err != nil {
-		return nil, false, fmt.Errorf("%s: %w", path, err)
+		return nil, nil, false, fmt.Errorf("%s: %w", path, err)
 	}
 	if self == 0 {
-		return nil, false, errors.New("-cluster needs -node")
+		return nil, nil, false, errors.New("-cluster needs -node")
 	}
 	if certFile == "" || keyFile == "" {
-		return nil, false, errors.New("-cluster needs -node-cert and -node-key (make them with: foundation keygen)")
+		return nil, nil, false, errors.New("-cluster needs -node-cert and -node-key (make them with: foundation keygen)")
 	}
 	key, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
-		return nil, false, fmt.Errorf("node key: %w", err)
+		return nil, nil, false, fmt.Errorf("node key: %w", err)
 	}
 	arbiter := false
+	var voters []uint32
 	for _, n := range cf.Nodes {
+		voters = append(voters, n.Number)
 		if n.Number != self {
 			continue
 		}
@@ -174,22 +228,45 @@ func startMesh(path string, self uint32, certFile, keyFile, listen string, log *
 		if listen == "" {
 			_, port, err := net.SplitHostPort(n.Addr)
 			if err != nil {
-				return nil, false, fmt.Errorf("node %d addr: %w", self, err)
+				return nil, nil, false, fmt.Errorf("node %d addr: %w", self, err)
 			}
 			listen = ":" + port
 		}
 	}
 	pc, err := net.ListenPacket("udp", listen)
 	if err != nil {
-		return nil, false, err
+		return nil, nil, false, err
 	}
 	m, err := mesh.New(mesh.Config{Cluster: cf.Cluster, Self: self, Nodes: cf.Nodes, Cert: key, Build: build(), Log: log}, pc)
 	if err != nil {
 		pc.Close()
-		return nil, false, err
+		return nil, nil, false, err
 	}
 	log.Info("interconnect listening", "addr", pc.LocalAddr().String(), "cluster", cf.Cluster, "nodes", len(cf.Nodes), "arbiter", arbiter)
-	return m, arbiter, nil
+	return m, voters, arbiter, nil
+}
+
+// readAdmins reads certificate hashes, one per line; empty lines and lines starting with # are skipped.
+func readAdmins(path string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if path == "" {
+		return out, nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		line = strings.ToLower(strings.TrimSpace(line))
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if len(line) != 40 {
+			return nil, fmt.Errorf("%s: %q is not a certificate hash (40 hex digits)", path, line)
+		}
+		out[line] = true
+	}
+	return out, nil
 }
 
 func build() string {

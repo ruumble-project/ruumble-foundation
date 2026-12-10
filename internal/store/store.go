@@ -1,0 +1,588 @@
+// Package store is the state the Raft log is applied to (ADR-0035): one SQLite file per node, changed only by
+// applying commands of ruumble.store.v1, each in one transaction together with its log index.
+//
+// Applying is deterministic: it reads nothing but the command and the store. Entries at or below the stored index
+// are skipped, so a node that restarts and replays its log applies nothing twice.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+
+	_ "modernc.org/sqlite"
+
+	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
+)
+
+// Root is the id of the root channel, which always exists.
+const Root uint32 = 0
+
+const maxName = 128
+
+// Channel is one channel of the tree.
+type Channel struct {
+	ID          uint32
+	Parent      uint32 // meaningless for the root
+	Name        string
+	Description string
+	Position    int32
+	Links       []uint32
+}
+
+// Change says what applying a command did to the channels, so the node can tell its clients.
+type Change struct {
+	// Channels created or changed, in their new state.
+	Updated []Channel
+	// Channels removed, children before their parents.
+	Removed []uint32
+	// For every removed channel, where its users go: the parent of the removed subtree.
+	MoveTo map[uint32]uint32
+	// Reset says the whole store was replaced by a snapshot: read the tree anew.
+	Reset bool
+}
+
+// Store is one node's store.
+type Store struct {
+	path string
+
+	mu      sync.Mutex
+	db      *sql.DB
+	applied uint64
+	waiters map[chan struct{}]uint64
+	watch   func(Change)
+}
+
+const schema = `
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS channels (
+	id INTEGER PRIMARY KEY,
+	parent INTEGER NOT NULL,
+	name TEXT NOT NULL,
+	description TEXT NOT NULL DEFAULT '',
+	position INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS links (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b));
+INSERT OR IGNORE INTO meta (key, value) VALUES ('applied_index', 0);
+INSERT OR IGNORE INTO channels (id, parent, name) VALUES (0, 0, 'Root');
+`
+
+// Open opens or creates the store at path.
+func Open(path string) (*Store, error) {
+	s := &Store{path: path, waiters: map[chan struct{}]uint64{}}
+	if err := s.open(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Store) open() error {
+	db, err := sql.Open("sqlite", "file:"+s.path+"?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return err
+	}
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(schema); err != nil {
+		db.Close()
+		return fmt.Errorf("store %s: %w", s.path, err)
+	}
+	var applied uint64
+	if err := db.QueryRow(`SELECT value FROM meta WHERE key = 'applied_index'`).Scan(&applied); err != nil {
+		db.Close()
+		return err
+	}
+	s.db, s.applied = db, applied
+	return nil
+}
+
+// Close closes the store.
+func (s *Store) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.db.Close()
+}
+
+// Watch sets the function told about every change; it is called after the transaction, outside the store's lock.
+func (s *Store) Watch(f func(Change)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.watch = f
+}
+
+// Applied is the index of the last entry applied.
+func (s *Store) Applied() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.applied
+}
+
+// WaitApplied returns once the entry at index is applied, or when ctx ends.
+func (s *Store) WaitApplied(ctx context.Context, index uint64) error {
+	s.mu.Lock()
+	if s.applied >= index {
+		s.mu.Unlock()
+		return nil
+	}
+	ch := make(chan struct{})
+	s.waiters[ch] = index
+	s.mu.Unlock()
+	select {
+	case <-ch:
+		return nil
+	case <-ctx.Done():
+		s.mu.Lock()
+		delete(s.waiters, ch)
+		s.mu.Unlock()
+		return ctx.Err()
+	}
+}
+
+// release wakes the waiters up to the applied index. Called with s.mu held.
+func (s *Store) release() {
+	for ch, idx := range s.waiters {
+		if idx <= s.applied {
+			close(ch)
+			delete(s.waiters, ch)
+		}
+	}
+}
+
+// errRefused is a command the store does not carry out; the result says why, the log index is still consumed.
+type errRefused struct{ msg string }
+
+func (e errRefused) Error() string { return e.msg }
+
+func refuse(format string, a ...any) error { return errRefused{fmt.Sprintf(format, a...)} }
+
+// Apply applies the entry at index. An entry at or below the stored index is skipped and returns nil. A command the
+// store refuses (an unknown parent, a name taken) is recorded as applied and returns its reason in the result; any
+// other error means the store could not be written and the node must stop applying.
+func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, error) {
+	s.mu.Lock()
+	if index <= s.applied {
+		s.mu.Unlock()
+		return nil, nil
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		s.mu.Unlock()
+		return nil, err
+	}
+	res, change, err := apply(tx, cmd)
+	var refused errRefused
+	if errors.As(err, &refused) {
+		tx.Rollback()
+		if tx, err = s.db.Begin(); err != nil {
+			s.mu.Unlock()
+			return nil, err
+		}
+		res, change, err = &storev1.Result{Error: refused.msg}, Change{}, nil
+	}
+	if err == nil {
+		_, err = tx.Exec(`UPDATE meta SET value = ? WHERE key = 'applied_index'`, index)
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		tx.Rollback()
+		s.mu.Unlock()
+		return nil, err
+	}
+	s.applied = index
+	s.release()
+	watch := s.watch
+	s.mu.Unlock()
+	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0) {
+		watch(change)
+	}
+	return res, nil
+}
+
+func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
+	switch c := cmd.Command.(type) {
+	case *storev1.Command_CreateChannel:
+		return createChannel(tx, c.CreateChannel)
+	case *storev1.Command_UpdateChannel:
+		return updateChannel(tx, c.UpdateChannel)
+	case *storev1.Command_RemoveChannel:
+		return removeChannel(tx, c.RemoveChannel)
+	}
+	// A command this version does not know: the node must not skip it (ADR-0035).
+	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)
+}
+
+func exists(tx *sql.Tx, id uint32) (bool, error) {
+	var n int
+	err := tx.QueryRow(`SELECT count(*) FROM channels WHERE id = ?`, id).Scan(&n)
+	return n > 0, err
+}
+
+func checkName(tx *sql.Tx, parent uint32, name string, self int64) error {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > maxName {
+		return refuse("a channel name needs 1 to %d characters", maxName)
+	}
+	var n int
+	if err := tx.QueryRow(`SELECT count(*) FROM channels WHERE parent = ? AND name = ? AND id != ? AND id != 0`, parent, name, self).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return refuse("there is already a channel %q there", name)
+	}
+	return nil
+}
+
+func createChannel(tx *sql.Tx, c *storev1.CreateChannel) (*storev1.Result, Change, error) {
+	ok, err := exists(tx, c.ParentId)
+	if err != nil {
+		return nil, Change{}, err
+	}
+	if !ok {
+		return nil, Change{}, refuse("no channel %d to create a channel in", c.ParentId)
+	}
+	if err := checkName(tx, c.ParentId, c.Name, -1); err != nil {
+		return nil, Change{}, err
+	}
+	// The next free number: the same on every node, since it depends on the store only.
+	var id uint32
+	if err := tx.QueryRow(`SELECT coalesce(max(id), 0) + 1 FROM channels`).Scan(&id); err != nil {
+		return nil, Change{}, err
+	}
+	if _, err := tx.Exec(`INSERT INTO channels (id, parent, name, description, position) VALUES (?, ?, ?, ?, ?)`,
+		id, c.ParentId, strings.TrimSpace(c.Name), c.Description, c.Position); err != nil {
+		return nil, Change{}, err
+	}
+	ch, err := channel(tx, id)
+	if err != nil {
+		return nil, Change{}, err
+	}
+	return &storev1.Result{ChannelId: id}, Change{Updated: []Channel{ch}}, nil
+}
+
+func updateChannel(tx *sql.Tx, c *storev1.UpdateChannel) (*storev1.Result, Change, error) {
+	ch, err := channel(tx, c.ChannelId)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, Change{}, refuse("no channel %d", c.ChannelId)
+	}
+	if err != nil {
+		return nil, Change{}, err
+	}
+	parent, name := ch.Parent, ch.Name
+	if c.ParentId != nil && c.GetParentId() != ch.Parent {
+		if c.ChannelId == Root {
+			return nil, Change{}, refuse("the root channel cannot move")
+		}
+		ok, err := exists(tx, c.GetParentId())
+		if err != nil {
+			return nil, Change{}, err
+		}
+		if !ok {
+			return nil, Change{}, refuse("no channel %d to move into", c.GetParentId())
+		}
+		// No channel may move below itself.
+		for p := c.GetParentId(); p != Root; {
+			if p == c.ChannelId {
+				return nil, Change{}, refuse("a channel cannot move below itself")
+			}
+			if err := tx.QueryRow(`SELECT parent FROM channels WHERE id = ?`, p).Scan(&p); err != nil {
+				return nil, Change{}, err
+			}
+		}
+		parent = c.GetParentId()
+	}
+	if c.Name != nil {
+		if c.ChannelId == Root {
+			return nil, Change{}, refuse("the root channel keeps its name")
+		}
+		name = c.GetName()
+	}
+	if c.ParentId != nil || c.Name != nil {
+		if err := checkName(tx, parent, name, int64(c.ChannelId)); err != nil {
+			return nil, Change{}, err
+		}
+	}
+	desc, pos := ch.Description, ch.Position
+	if c.Description != nil {
+		desc = c.GetDescription()
+	}
+	if c.Position != nil {
+		pos = c.GetPosition()
+	}
+	if _, err := tx.Exec(`UPDATE channels SET parent = ?, name = ?, description = ?, position = ? WHERE id = ?`,
+		parent, strings.TrimSpace(name), desc, pos, c.ChannelId); err != nil {
+		return nil, Change{}, err
+	}
+	touched := map[uint32]bool{c.ChannelId: true}
+	for _, other := range c.LinkAdd {
+		if other == c.ChannelId {
+			continue
+		}
+		ok, err := exists(tx, other)
+		if err != nil {
+			return nil, Change{}, err
+		}
+		if !ok {
+			return nil, Change{}, refuse("no channel %d to link to", other)
+		}
+		a, b := min(c.ChannelId, other), max(c.ChannelId, other)
+		if _, err := tx.Exec(`INSERT OR IGNORE INTO links (a, b) VALUES (?, ?)`, a, b); err != nil {
+			return nil, Change{}, err
+		}
+		touched[other] = true
+	}
+	for _, other := range c.LinkRemove {
+		a, b := min(c.ChannelId, other), max(c.ChannelId, other)
+		if _, err := tx.Exec(`DELETE FROM links WHERE a = ? AND b = ?`, a, b); err != nil {
+			return nil, Change{}, err
+		}
+		touched[other] = true
+	}
+	var change Change
+	for _, id := range sortedKeys(touched) {
+		ch, err := channel(tx, id)
+		if err != nil {
+			return nil, Change{}, err
+		}
+		change.Updated = append(change.Updated, ch)
+	}
+	return &storev1.Result{}, change, nil
+}
+
+func removeChannel(tx *sql.Tx, c *storev1.RemoveChannel) (*storev1.Result, Change, error) {
+	if c.ChannelId == Root {
+		return nil, Change{}, refuse("the root channel cannot be removed")
+	}
+	top, err := channel(tx, c.ChannelId)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, Change{}, refuse("no channel %d", c.ChannelId)
+	}
+	if err != nil {
+		return nil, Change{}, err
+	}
+	// The subtree, children before their parents.
+	var order []uint32
+	var walk func(id uint32) error
+	walk = func(id uint32) error {
+		rows, err := tx.Query(`SELECT id FROM channels WHERE parent = ? AND id != 0 ORDER BY id`, id)
+		if err != nil {
+			return err
+		}
+		var kids []uint32
+		for rows.Next() {
+			var k uint32
+			rows.Scan(&k)
+			kids = append(kids, k)
+		}
+		rows.Close()
+		for _, k := range kids {
+			if err := walk(k); err != nil {
+				return err
+			}
+		}
+		order = append(order, id)
+		return nil
+	}
+	if err := walk(c.ChannelId); err != nil {
+		return nil, Change{}, err
+	}
+	change := Change{MoveTo: map[uint32]uint32{}}
+	linked := map[uint32]bool{}
+	for _, id := range order {
+		rows, err := tx.Query(`SELECT a, b FROM links WHERE a = ? OR b = ?`, id, id)
+		if err != nil {
+			return nil, Change{}, err
+		}
+		for rows.Next() {
+			var a, b uint32
+			rows.Scan(&a, &b)
+			linked[a], linked[b] = true, true
+		}
+		rows.Close()
+		if _, err := tx.Exec(`DELETE FROM links WHERE a = ? OR b = ?`, id, id); err != nil {
+			return nil, Change{}, err
+		}
+		if _, err := tx.Exec(`DELETE FROM channels WHERE id = ?`, id); err != nil {
+			return nil, Change{}, err
+		}
+		change.Removed = append(change.Removed, id)
+		change.MoveTo[id] = top.Parent
+	}
+	// Channels outside the subtree that lost a link.
+	for _, id := range order {
+		delete(linked, id)
+	}
+	for _, id := range sortedKeys(linked) {
+		ch, err := channel(tx, id)
+		if err != nil {
+			return nil, Change{}, err
+		}
+		change.Updated = append(change.Updated, ch)
+	}
+	return &storev1.Result{}, change, nil
+}
+
+func sortedKeys(m map[uint32]bool) []uint32 {
+	out := make([]uint32, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
+type querier interface {
+	QueryRow(string, ...any) *sql.Row
+	Query(string, ...any) (*sql.Rows, error)
+}
+
+func channel(q querier, id uint32) (Channel, error) {
+	ch := Channel{ID: id}
+	if err := q.QueryRow(`SELECT parent, name, description, position FROM channels WHERE id = ?`, id).
+		Scan(&ch.Parent, &ch.Name, &ch.Description, &ch.Position); err != nil {
+		return Channel{}, err
+	}
+	rows, err := q.Query(`SELECT CASE WHEN a = ? THEN b ELSE a END FROM links WHERE a = ? OR b = ? ORDER BY 1`, id, id, id)
+	if err != nil {
+		return Channel{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var l uint32
+		rows.Scan(&l)
+		ch.Links = append(ch.Links, l)
+	}
+	return ch, rows.Err()
+}
+
+// Channels returns the whole tree, parents before their children.
+func (s *Store) Channels() ([]Channel, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows, err := s.db.Query(`SELECT id FROM channels ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	var ids []uint32
+	for rows.Next() {
+		var id uint32
+		rows.Scan(&id)
+		ids = append(ids, id)
+	}
+	rows.Close()
+	byID := map[uint32]Channel{}
+	for _, id := range ids {
+		ch, err := channel(s.db, id)
+		if err != nil {
+			return nil, err
+		}
+		byID[id] = ch
+	}
+	// Parents first: a client needs a channel's parent before the channel.
+	var out []Channel
+	done := map[uint32]bool{}
+	var add func(id uint32)
+	add = func(id uint32) {
+		if done[id] {
+			return
+		}
+		ch := byID[id]
+		if id != Root {
+			add(ch.Parent)
+		}
+		done[id] = true
+		out = append(out, ch)
+	}
+	for _, id := range ids {
+		add(id)
+	}
+	return out, nil
+}
+
+// Channel returns one channel; ok is false when there is none.
+func (s *Store) Channel(id uint32) (Channel, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ch, err := channel(s.db, id)
+	return ch, err == nil
+}
+
+// SnapshotFile copies the whole store into a new file and returns its path. The copy is taken at once, so it holds
+// exactly what is applied now; the caller removes the file when done.
+func (s *Store) SnapshotFile() (string, error) {
+	f, err := os.CreateTemp(filepath.Dir(s.path), ".snapshot-*.db")
+	if err != nil {
+		return "", err
+	}
+	name := f.Name()
+	f.Close()
+	os.Remove(name) // VACUUM INTO wants to create the file itself
+	s.mu.Lock()
+	_, err = s.db.Exec(`VACUUM INTO ?`, name)
+	s.mu.Unlock()
+	if err != nil {
+		os.Remove(name)
+		return "", err
+	}
+	return name, nil
+}
+
+// Snapshot writes a copy of the whole store to w.
+func (s *Store) Snapshot(w io.Writer) error {
+	name, err := s.SnapshotFile()
+	if err != nil {
+		return err
+	}
+	defer os.Remove(name)
+	f, err := os.Open(name)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = io.Copy(w, f)
+	return err
+}
+
+// Restore replaces the whole store with a snapshot read from r.
+func (s *Store) Restore(r io.Reader) error {
+	tmp := s.path + ".restore"
+	f, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(f, r); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.db.Close()
+	for _, suffix := range []string{"-wal", "-shm"} {
+		os.Remove(s.path + suffix)
+	}
+	if err := os.Rename(tmp, s.path); err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	if err := s.open(); err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	s.release()
+	watch := s.watch
+	s.mu.Unlock()
+	if watch != nil {
+		watch(Change{Reset: true})
+	}
+	return nil
+}

@@ -1,0 +1,38 @@
+package consensus
+
+import (
+	"context"
+	"crypto/rand"
+	"sync"
+	"time"
+
+	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
+	"github.com/ruumble-project/ruumble-foundation/internal/store"
+)
+
+// Local is the state of a node on its own: commands are applied to the store directly, one after the other, with
+// the next index. There is no log to replay; the store is all there is.
+type Local struct {
+	Store *store.Store
+	mu    sync.Mutex
+}
+
+// Channels returns the channel tree.
+func (l *Local) Channels() ([]store.Channel, error) { return l.Store.Channels() }
+
+// Propose stamps and applies cmd.
+func (l *Local) Propose(ctx context.Context, cmd *storev1.Command) (*storev1.Result, error) {
+	if len(cmd.Id) == 0 {
+		cmd.Id = make([]byte, 16)
+		rand.Read(cmd.Id)
+	}
+	if cmd.ProposedAtUnixMs == 0 {
+		cmd.ProposedAtUnixMs = time.Now().UnixMilli()
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.Store.Apply(l.Store.Applied()+1, cmd)
+}
+
+// Channels returns the channel tree; with Propose, Node is the voice server's state in a cluster.
+func (n *Node) Channels() ([]store.Channel, error) { return n.store.Channels() }

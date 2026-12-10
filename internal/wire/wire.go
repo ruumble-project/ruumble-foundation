@@ -89,37 +89,14 @@ func Encode(m proto.Message) ([]byte, error) {
 	return Frame(t, body), nil
 }
 
-// TypeOf is the control channel type of a message from Mumble.proto.
+// TypeOf is the control channel type of a message from Mumble.proto: its position among the file's top-level
+// messages, which is how Mumble numbers them.
 func TypeOf(m proto.Message) (Type, bool) {
-	switch m.(type) {
-	case *mumbleproto.Version:
-		return TypeVersion, true
-	case *mumbleproto.Authenticate:
-		return TypeAuthenticate, true
-	case *mumbleproto.Ping:
-		return TypePing, true
-	case *mumbleproto.Reject:
-		return TypeReject, true
-	case *mumbleproto.ServerSync:
-		return TypeServerSync, true
-	case *mumbleproto.ChannelState:
-		return TypeChannelState, true
-	case *mumbleproto.UserRemove:
-		return TypeUserRemove, true
-	case *mumbleproto.UserState:
-		return TypeUserState, true
-	case *mumbleproto.TextMessage:
-		return TypeTextMessage, true
-	case *mumbleproto.PermissionDenied:
-		return TypePermissionDenied, true
-	case *mumbleproto.CryptSetup:
-		return TypeCryptSetup, true
-	case *mumbleproto.PermissionQuery:
-		return TypePermissionQuery, true
-	case *mumbleproto.CodecVersion:
-		return TypeCodecVersion, true
-	case *mumbleproto.ServerConfig:
-		return TypeServerConfig, true
+	d := m.ProtoReflect().Descriptor()
+	if d.Parent() != d.ParentFile() || d.ParentFile().Path() != mumbleFile {
+		return 0, false
 	}
-	return 0, false
+	return Type(d.Index()), true
 }
+
+var mumbleFile = (&mumbleproto.Version{}).ProtoReflect().Descriptor().ParentFile().Path()
