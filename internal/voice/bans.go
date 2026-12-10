@@ -54,7 +54,7 @@ func (s *Server) banList(u *user, l *mumbleproto.BanList) {
 		deniedText(u, "This node keeps no bans.")
 		return
 	}
-	if s.permissionsOf(u)&permBan == 0 {
+	if !s.has(u, store.Root, permBan) {
 		denied(u, store.Root, permBan)
 		return
 	}

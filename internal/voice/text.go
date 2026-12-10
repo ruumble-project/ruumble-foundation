@@ -28,22 +28,56 @@ func (s *Server) textMessage(u *user, m *mumbleproto.TextMessage) {
 		u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_TextTooLong.Enum(), Session: proto.Uint32(u.session)})
 		return
 	}
-	if s.permissionsOf(u)&permTextMessage == 0 {
-		denied(u, u.channel, permTextMessage)
+	if text == "" {
 		return
 	}
+	// spec/rules/mumble-acl.md 6.7: everything is checked before anything is delivered.
 	s.mu.Lock()
-	to := &nodev1.Recipients{Sessions: m.Session}
-	channels := map[uint32]bool{}
-	for _, c := range m.ChannelId {
-		if _, ok := s.channels[c]; ok {
-			channels[c] = true
+	for _, c := range append(append([]uint32{}, m.ChannelId...), m.TreeId...) {
+		if _, ok := s.channels[c]; !ok {
+			s.mu.Unlock()
+			return // an unknown channel drops the whole message
 		}
 	}
-	for _, c := range m.TreeId {
-		for id := range s.subtree(c) {
-			channels[id] = true
+	to := &nodev1.Recipients{}
+	channels := map[uint32]bool{}
+	for _, c := range m.ChannelId {
+		if s.permsLocked(u, c)&permTextMessage == 0 {
+			s.mu.Unlock()
+			denied(u, c, permTextMessage)
+			return
 		}
+		channels[c] = true
+	}
+	for _, top := range m.TreeId {
+		if s.permsLocked(u, top)&permTextMessage == 0 {
+			s.mu.Unlock()
+			denied(u, top, permTextMessage)
+			return
+		}
+		// Below the top, a channel without TextMessage is skipped with everything below it.
+		var walk func(c uint32)
+		walk = func(c uint32) {
+			channels[c] = true
+			for id, ch := range s.channels {
+				if id != c && ch.Parent == c && id != 0 && s.permsLocked(u, id)&permTextMessage != 0 {
+					walk(id)
+				}
+			}
+		}
+		walk(top)
+	}
+	for _, id := range m.Session {
+		rc, ok := s.channelOf(id)
+		if !ok {
+			continue
+		}
+		if s.permsLocked(u, rc)&permTextMessage == 0 {
+			s.mu.Unlock()
+			denied(u, rc, permTextMessage)
+			return
+		}
+		to.Sessions = append(to.Sessions, id)
 	}
 	for c := range channels {
 		to.ChannelIds = append(to.ChannelIds, c)
@@ -53,25 +87,6 @@ func (s *Server) textMessage(u *user, m *mumbleproto.TextMessage) {
 	if s.cfg.Mesh != nil && (len(to.Sessions) > 0 || len(to.ChannelIds) > 0) {
 		s.cfg.Mesh.Deliver(&nodev1.Deliver{FromSession: u.session, FromCertHash: u.certHash, To: to, Body: &nodev1.Deliver_Text{Text: text}})
 	}
-}
-
-// subtree is a channel and every channel below it. Called with s.mu held.
-func (s *Server) subtree(root uint32) map[uint32]bool {
-	out := map[uint32]bool{}
-	if _, ok := s.channels[root]; !ok {
-		return out
-	}
-	out[root] = true
-	for changed := true; changed; {
-		changed = false
-		for id, c := range s.channels {
-			if !out[id] && id != c.Parent && out[c.Parent] {
-				out[id] = true
-				changed = true
-			}
-		}
-	}
-	return out
 }
 
 // deliverLocal hands a text to the local users among the recipients, but not to the sender. A user addressed by

@@ -26,6 +26,7 @@ import (
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleudp"
 	nodev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/node/v1"
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
+	"github.com/ruumble-project/ruumble-foundation/internal/acl"
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
 	"github.com/ruumble-project/ruumble-foundation/internal/wire"
 )
@@ -88,6 +89,8 @@ type Server struct {
 	// minority is set while the node sees no majority of the cluster: it takes no clients (ADR-0032).
 	minority bool
 	channels map[uint32]store.Channel
+	// tree is the channels with their ACLs and groups, for evaluating permissions (ADR-0036).
+	tree acl.Tree
 }
 
 // New makes a server; Serve starts it.
@@ -170,6 +173,14 @@ type user struct {
 	listening map[uint32]bool
 	// userID is the registered user's number, 0 when not registered (ADR-0036).
 	userID uint32
+	// lastChannel is where a registered user was when it left, to return there (spec/rules/mumble-acl.md 6.1).
+	lastChannel uint32
+	// perms caches the user's permissions per channel until the next change (perms.go).
+	perms map[uint32]uint32
+	// tokens are the access tokens from Authenticate, for #token entries (Section 5.4).
+	tokens []string
+	// queried is the channel the client last asked its permissions for (Section 8.4).
+	queried uint32
 	// replaced is set when another node took the session over; leaving then announces nothing.
 	replaced bool
 
@@ -330,6 +341,7 @@ func (s *Server) handshake(conn net.Conn, u *user) (string, error) {
 			if version < oldest {
 				return "", s.reject(u, mumbleproto.Reject_WrongVersion, "Ruumble needs Mumble 1.5 or later.")
 			}
+			u.tokens = a.Tokens
 			name := a.GetUsername()
 			if name == "" || len(name) > 128 {
 				return "", s.reject(u, mumbleproto.Reject_InvalidUsername, "Please choose a user name.")
@@ -358,7 +370,7 @@ func (s *Server) join(u *user) bool {
 		return false
 	}
 	if reg, ok := s.registered(u.certHash); ok {
-		u.userID, u.name, u.comment = reg.ID, reg.Name, reg.Comment
+		u.userID, u.name, u.comment, u.lastChannel = reg.ID, reg.Name, reg.Comment, reg.LastChannel
 	} else if owner := s.nameOwner(u.name); owner != "" {
 		s.reject(u, mumbleproto.Reject_WrongUserPW, "That name is registered. Connect with its certificate, or choose another name.")
 		return false
@@ -390,6 +402,13 @@ func (s *Server) join(u *user) bool {
 	}
 	u.session = s.allocate()
 	s.users[u.session] = u
+	// The first channel: a registered user's last one if it may enter it, else the root (6.1).
+	u.channel = store.Root
+	if _, ok := s.channels[u.lastChannel]; ok && u.lastChannel != store.Root && s.permsLocked(u, u.lastChannel)&permEnter != 0 {
+		u.channel = u.lastChannel
+	}
+	u.perms = nil
+	u.suppress = s.permsLocked(u, u.channel)&permSpeak == 0
 
 	// Mumble clients send no voice at all, not even through the TCP tunnel, until they hold valid crypto state
 	// for UDP. The node does not speak UDP yet, so it hands out a key it never uses: the client's UDP pings go
@@ -397,6 +416,9 @@ func (s *Server) join(u *user) bool {
 	u.send(cryptSetup())
 	u.send(&mumbleproto.CodecVersion{Alpha: proto.Int32(-2147483637), Beta: proto.Int32(0), PreferAlpha: proto.Bool(true), Opus: proto.Bool(true)})
 	s.sendChannels(u)
+	for _, c := range s.orderedChannels() {
+		u.send(s.canEnterState(u, c.ID))
+	}
 	for _, o := range s.users {
 		u.send(o.state())
 	}
@@ -407,8 +429,9 @@ func (s *Server) join(u *user) bool {
 		Session:      proto.Uint32(u.session),
 		MaxBandwidth: proto.Uint32(s.cfg.MaxBandwidth),
 		WelcomeText:  proto.String(s.cfg.Welcome),
-		Permissions:  proto.Uint64(uint64(s.permissionsOf(u))),
+		Permissions:  proto.Uint64(uint64(s.wirePerms(u, store.Root))),
 	})
+	u.queried = u.channel
 	u.send(&mumbleproto.ServerConfig{
 		MaxBandwidth:       proto.Uint32(s.cfg.MaxBandwidth),
 		AllowHtml:          proto.Bool(true),
@@ -474,7 +497,7 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 	case wire.TypePermissionQuery:
 		var q mumbleproto.PermissionQuery
 		if proto.Unmarshal(body, &q) == nil {
-			u.send(&mumbleproto.PermissionQuery{ChannelId: proto.Uint32(q.GetChannelId()), Permissions: proto.Uint32(s.permissionsOf(u))})
+			s.permissionQuery(u, q.GetChannelId())
 		}
 	case wire.TypeChannelState:
 		var st mumbleproto.ChannelState
@@ -500,6 +523,23 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 		var l mumbleproto.UserList
 		if proto.Unmarshal(body, &l) == nil {
 			s.userList(u, &l)
+		}
+	case wire.TypeACL:
+		var m mumbleproto.ACL
+		if proto.Unmarshal(body, &m) == nil {
+			s.aclMessage(u, &m)
+		}
+	case wire.TypeAuthenticate:
+		// Sent again after login: new access tokens replace the old ones (Section 5.4).
+		var a mumbleproto.Authenticate
+		if proto.Unmarshal(body, &a) == nil && (len(a.Tokens) > 0 || len(u.tokens) > 0) {
+			s.mu.Lock()
+			u.tokens = a.Tokens
+			s.forget(u)
+			for _, c := range s.orderedChannels() {
+				u.send(&mumbleproto.ChannelState{ChannelId: proto.Uint32(c.ID), CanEnter: proto.Bool(s.permsLocked(u, c.ID)&permEnter != 0)})
+			}
+			s.mu.Unlock()
 		}
 	case wire.TypeQueryUsers:
 		var q mumbleproto.QueryUsers
@@ -569,11 +609,16 @@ func (s *Server) userState(u *user, st *mumbleproto.UserState) {
 		changed = true
 	}
 	if st.ChannelId != nil {
-		if s.moveSelf(u, st.GetChannelId()) {
-			out.ChannelId = proto.Uint32(u.channel)
-			changed = true
-		} else if _, ok := s.channels[st.GetChannelId()]; !ok {
-			denied(u, st.GetChannelId(), permEnter)
+		// Moving oneself needs Enter or Move in the destination (6.1).
+		dest := st.GetChannelId()
+		if _, ok := s.channels[dest]; ok && dest != u.channel {
+			if s.permsLocked(u, dest)&(permEnter|permMove) == 0 {
+				denied(u, dest, permEnter)
+			} else {
+				s.enterChannel(u, dest)
+				out.ChannelId = proto.Uint32(dest)
+				changed = true
+			}
 		}
 	}
 	if !changed {
@@ -617,7 +662,7 @@ func (s *Server) voice(u *user, packet []byte) {
 	mute, channel := !u.speaks(), u.channel
 	var to, listeners []*user
 	if !mute {
-		heard := s.heard(channel)
+		heard := s.heardBy(u.session, channel)
 		for _, o := range s.users {
 			if o != u && heard[o.channel] && o.hears() {
 				to = append(to, o)

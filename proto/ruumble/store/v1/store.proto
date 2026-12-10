@@ -20,6 +20,7 @@ message Command {
     UnregisterUser unregister_user = 22;
     SetBans set_bans = 30;
     AddBan add_ban = 31;
+    SetACL set_acl = 40;
   }
 }
 
@@ -35,6 +36,38 @@ message CreateChannel {
   string name = 2;
   string description = 3;
   int32 position = 4;
+  // The creator, registered: the new channel gets a group "admin" with this member (spec/rules/mumble-acl.md 6.5).
+  optional uint32 admin_user_id = 5;
+  // An entry the node that took the request decided to add, so the creator can edit the channel (6.5).
+  ACLEntry creator_entry = 6;
+}
+
+// One ACL entry (spec/rules/mumble-acl.md, Section 1).
+message ACLEntry {
+  bool apply_here = 1;
+  bool apply_subs = 2;
+  // A registered user, or -1 when the entry names a group.
+  int32 user_id = 3;
+  string group = 4;
+  uint32 grant = 5;
+  uint32 deny = 6;
+}
+
+message ACLGroup {
+  string name = 1;
+  bool inherit = 2;
+  bool inheritable = 3;
+  repeated uint32 add = 4;
+  repeated uint32 remove = 5;
+}
+
+// Replaces a channel's ACL and groups, as Mumble's ACL message does (7.2). Ids of users not registered are dropped
+// when applied. The lock-out entry, if needed, is already in acls.
+message SetACL {
+  uint32 channel_id = 1;
+  bool inherit_acls = 2;
+  repeated ACLGroup groups = 3;
+  repeated ACLEntry acls = 4;
 }
 
 // Unset fields stay as they are.

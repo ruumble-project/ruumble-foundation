@@ -42,6 +42,7 @@ type Command struct {
 	//	*Command_UnregisterUser
 	//	*Command_SetBans
 	//	*Command_AddBan
+	//	*Command_SetAcl
 	Command       isCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -177,6 +178,15 @@ func (x *Command) GetAddBan() *AddBan {
 	return nil
 }
 
+func (x *Command) GetSetAcl() *SetACL {
+	if x != nil {
+		if x, ok := x.Command.(*Command_SetAcl); ok {
+			return x.SetAcl
+		}
+	}
+	return nil
+}
+
 type isCommand_Command interface {
 	isCommand_Command()
 }
@@ -213,6 +223,10 @@ type Command_AddBan struct {
 	AddBan *AddBan `protobuf:"bytes,31,opt,name=add_ban,json=addBan,proto3,oneof"`
 }
 
+type Command_SetAcl struct {
+	SetAcl *SetACL `protobuf:"bytes,40,opt,name=set_acl,json=setAcl,proto3,oneof"`
+}
+
 func (*Command_CreateChannel) isCommand_Command() {}
 
 func (*Command_UpdateChannel) isCommand_Command() {}
@@ -228,6 +242,8 @@ func (*Command_UnregisterUser) isCommand_Command() {}
 func (*Command_SetBans) isCommand_Command() {}
 
 func (*Command_AddBan) isCommand_Command() {}
+
+func (*Command_SetAcl) isCommand_Command() {}
 
 // Who asked. Permission was checked by the node that took the request (ADR-0035: the -admins file until ACLs).
 type Actor struct {
@@ -291,11 +307,15 @@ func (x *Actor) GetName() string {
 }
 
 type CreateChannel struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ParentId      uint32                 `protobuf:"varint,1,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	Position      int32                  `protobuf:"varint,4,opt,name=position,proto3" json:"position,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ParentId    uint32                 `protobuf:"varint,1,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Position    int32                  `protobuf:"varint,4,opt,name=position,proto3" json:"position,omitempty"`
+	// The creator, registered: the new channel gets a group "admin" with this member (spec/rules/mumble-acl.md 6.5).
+	AdminUserId *uint32 `protobuf:"varint,5,opt,name=admin_user_id,json=adminUserId,proto3,oneof" json:"admin_user_id,omitempty"`
+	// An entry the node that took the request decided to add, so the creator can edit the channel (6.5).
+	CreatorEntry  *ACLEntry `protobuf:"bytes,6,opt,name=creator_entry,json=creatorEntry,proto3" json:"creator_entry,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -358,6 +378,252 @@ func (x *CreateChannel) GetPosition() int32 {
 	return 0
 }
 
+func (x *CreateChannel) GetAdminUserId() uint32 {
+	if x != nil && x.AdminUserId != nil {
+		return *x.AdminUserId
+	}
+	return 0
+}
+
+func (x *CreateChannel) GetCreatorEntry() *ACLEntry {
+	if x != nil {
+		return x.CreatorEntry
+	}
+	return nil
+}
+
+// One ACL entry (spec/rules/mumble-acl.md, Section 1).
+type ACLEntry struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ApplyHere bool                   `protobuf:"varint,1,opt,name=apply_here,json=applyHere,proto3" json:"apply_here,omitempty"`
+	ApplySubs bool                   `protobuf:"varint,2,opt,name=apply_subs,json=applySubs,proto3" json:"apply_subs,omitempty"`
+	// A registered user, or -1 when the entry names a group.
+	UserId        int32  `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Group         string `protobuf:"bytes,4,opt,name=group,proto3" json:"group,omitempty"`
+	Grant         uint32 `protobuf:"varint,5,opt,name=grant,proto3" json:"grant,omitempty"`
+	Deny          uint32 `protobuf:"varint,6,opt,name=deny,proto3" json:"deny,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ACLEntry) Reset() {
+	*x = ACLEntry{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ACLEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ACLEntry) ProtoMessage() {}
+
+func (x *ACLEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ACLEntry.ProtoReflect.Descriptor instead.
+func (*ACLEntry) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ACLEntry) GetApplyHere() bool {
+	if x != nil {
+		return x.ApplyHere
+	}
+	return false
+}
+
+func (x *ACLEntry) GetApplySubs() bool {
+	if x != nil {
+		return x.ApplySubs
+	}
+	return false
+}
+
+func (x *ACLEntry) GetUserId() int32 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ACLEntry) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+func (x *ACLEntry) GetGrant() uint32 {
+	if x != nil {
+		return x.Grant
+	}
+	return 0
+}
+
+func (x *ACLEntry) GetDeny() uint32 {
+	if x != nil {
+		return x.Deny
+	}
+	return 0
+}
+
+type ACLGroup struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Inherit       bool                   `protobuf:"varint,2,opt,name=inherit,proto3" json:"inherit,omitempty"`
+	Inheritable   bool                   `protobuf:"varint,3,opt,name=inheritable,proto3" json:"inheritable,omitempty"`
+	Add           []uint32               `protobuf:"varint,4,rep,packed,name=add,proto3" json:"add,omitempty"`
+	Remove        []uint32               `protobuf:"varint,5,rep,packed,name=remove,proto3" json:"remove,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ACLGroup) Reset() {
+	*x = ACLGroup{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ACLGroup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ACLGroup) ProtoMessage() {}
+
+func (x *ACLGroup) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ACLGroup.ProtoReflect.Descriptor instead.
+func (*ACLGroup) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ACLGroup) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ACLGroup) GetInherit() bool {
+	if x != nil {
+		return x.Inherit
+	}
+	return false
+}
+
+func (x *ACLGroup) GetInheritable() bool {
+	if x != nil {
+		return x.Inheritable
+	}
+	return false
+}
+
+func (x *ACLGroup) GetAdd() []uint32 {
+	if x != nil {
+		return x.Add
+	}
+	return nil
+}
+
+func (x *ACLGroup) GetRemove() []uint32 {
+	if x != nil {
+		return x.Remove
+	}
+	return nil
+}
+
+// Replaces a channel's ACL and groups, as Mumble's ACL message does (7.2). Ids of users not registered are dropped
+// when applied. The lock-out entry, if needed, is already in acls.
+type SetACL struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	InheritAcls   bool                   `protobuf:"varint,2,opt,name=inherit_acls,json=inheritAcls,proto3" json:"inherit_acls,omitempty"`
+	Groups        []*ACLGroup            `protobuf:"bytes,3,rep,name=groups,proto3" json:"groups,omitempty"`
+	Acls          []*ACLEntry            `protobuf:"bytes,4,rep,name=acls,proto3" json:"acls,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetACL) Reset() {
+	*x = SetACL{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetACL) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetACL) ProtoMessage() {}
+
+func (x *SetACL) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetACL.ProtoReflect.Descriptor instead.
+func (*SetACL) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SetACL) GetChannelId() uint32 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *SetACL) GetInheritAcls() bool {
+	if x != nil {
+		return x.InheritAcls
+	}
+	return false
+}
+
+func (x *SetACL) GetGroups() []*ACLGroup {
+	if x != nil {
+		return x.Groups
+	}
+	return nil
+}
+
+func (x *SetACL) GetAcls() []*ACLEntry {
+	if x != nil {
+		return x.Acls
+	}
+	return nil
+}
+
 // Unset fields stay as they are.
 type UpdateChannel struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -375,7 +641,7 @@ type UpdateChannel struct {
 
 func (x *UpdateChannel) Reset() {
 	*x = UpdateChannel{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[3]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -387,7 +653,7 @@ func (x *UpdateChannel) String() string {
 func (*UpdateChannel) ProtoMessage() {}
 
 func (x *UpdateChannel) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[3]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -400,7 +666,7 @@ func (x *UpdateChannel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateChannel.ProtoReflect.Descriptor instead.
 func (*UpdateChannel) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{3}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateChannel) GetChannelId() uint32 {
@@ -462,7 +728,7 @@ type RemoveChannel struct {
 
 func (x *RemoveChannel) Reset() {
 	*x = RemoveChannel{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[4]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -474,7 +740,7 @@ func (x *RemoveChannel) String() string {
 func (*RemoveChannel) ProtoMessage() {}
 
 func (x *RemoveChannel) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[4]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -487,7 +753,7 @@ func (x *RemoveChannel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveChannel.ProtoReflect.Descriptor instead.
 func (*RemoveChannel) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{4}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RemoveChannel) GetChannelId() uint32 {
@@ -509,7 +775,7 @@ type RegisterUser struct {
 
 func (x *RegisterUser) Reset() {
 	*x = RegisterUser{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[5]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -521,7 +787,7 @@ func (x *RegisterUser) String() string {
 func (*RegisterUser) ProtoMessage() {}
 
 func (x *RegisterUser) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[5]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -534,7 +800,7 @@ func (x *RegisterUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterUser.ProtoReflect.Descriptor instead.
 func (*RegisterUser) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{5}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RegisterUser) GetCertHash() string {
@@ -573,7 +839,7 @@ type UpdateUser struct {
 
 func (x *UpdateUser) Reset() {
 	*x = UpdateUser{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[6]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -585,7 +851,7 @@ func (x *UpdateUser) String() string {
 func (*UpdateUser) ProtoMessage() {}
 
 func (x *UpdateUser) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[6]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -598,7 +864,7 @@ func (x *UpdateUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUser.ProtoReflect.Descriptor instead.
 func (*UpdateUser) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{6}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateUser) GetUserId() uint32 {
@@ -645,7 +911,7 @@ type UnregisterUser struct {
 
 func (x *UnregisterUser) Reset() {
 	*x = UnregisterUser{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[7]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -657,7 +923,7 @@ func (x *UnregisterUser) String() string {
 func (*UnregisterUser) ProtoMessage() {}
 
 func (x *UnregisterUser) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[7]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +936,7 @@ func (x *UnregisterUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnregisterUser.ProtoReflect.Descriptor instead.
 func (*UnregisterUser) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{7}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UnregisterUser) GetUserId() uint32 {
@@ -699,7 +965,7 @@ type Ban struct {
 
 func (x *Ban) Reset() {
 	*x = Ban{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[8]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -711,7 +977,7 @@ func (x *Ban) String() string {
 func (*Ban) ProtoMessage() {}
 
 func (x *Ban) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[8]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -724,7 +990,7 @@ func (x *Ban) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ban.ProtoReflect.Descriptor instead.
 func (*Ban) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{8}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Ban) GetAddress() []byte {
@@ -786,7 +1052,7 @@ type SetBans struct {
 
 func (x *SetBans) Reset() {
 	*x = SetBans{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[9]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -798,7 +1064,7 @@ func (x *SetBans) String() string {
 func (*SetBans) ProtoMessage() {}
 
 func (x *SetBans) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[9]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -811,7 +1077,7 @@ func (x *SetBans) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBans.ProtoReflect.Descriptor instead.
 func (*SetBans) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{9}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetBans) GetBans() []*Ban {
@@ -831,7 +1097,7 @@ type AddBan struct {
 
 func (x *AddBan) Reset() {
 	*x = AddBan{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[10]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -843,7 +1109,7 @@ func (x *AddBan) String() string {
 func (*AddBan) ProtoMessage() {}
 
 func (x *AddBan) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[10]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -856,7 +1122,7 @@ func (x *AddBan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddBan.ProtoReflect.Descriptor instead.
 func (*AddBan) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{10}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AddBan) GetBan() *Ban {
@@ -881,7 +1147,7 @@ type Result struct {
 
 func (x *Result) Reset() {
 	*x = Result{}
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[11]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -893,7 +1159,7 @@ func (x *Result) String() string {
 func (*Result) ProtoMessage() {}
 
 func (x *Result) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_store_v1_store_proto_msgTypes[11]
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -906,7 +1172,7 @@ func (x *Result) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Result.ProtoReflect.Descriptor instead.
 func (*Result) Descriptor() ([]byte, []int) {
-	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{11}
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Result) GetError() string {
@@ -934,7 +1200,7 @@ var File_ruumble_store_v1_store_proto protoreflect.FileDescriptor
 
 const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
-	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\"\xa2\x05\n" +
+	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\"\xd7\x05\n" +
 	"\aCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12-\n" +
 	"\x13proposed_at_unix_ms\x18\x02 \x01(\x03R\x10proposedAtUnixMs\x12-\n" +
@@ -948,17 +1214,42 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"updateUser\x12K\n" +
 	"\x0funregister_user\x18\x16 \x01(\v2 .ruumble.store.v1.UnregisterUserH\x00R\x0eunregisterUser\x126\n" +
 	"\bset_bans\x18\x1e \x01(\v2\x19.ruumble.store.v1.SetBansH\x00R\asetBans\x123\n" +
-	"\aadd_ban\x18\x1f \x01(\v2\x18.ruumble.store.v1.AddBanH\x00R\x06addBanB\t\n" +
+	"\aadd_ban\x18\x1f \x01(\v2\x18.ruumble.store.v1.AddBanH\x00R\x06addBan\x123\n" +
+	"\aset_acl\x18( \x01(\v2\x18.ruumble.store.v1.SetACLH\x00R\x06setAclB\t\n" +
 	"\acommand\"R\n" +
 	"\x05Actor\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x18\n" +
 	"\asession\x18\x02 \x01(\rR\asession\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"~\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"\xfa\x01\n" +
 	"\rCreateChannel\x12\x1b\n" +
 	"\tparent_id\x18\x01 \x01(\rR\bparentId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1a\n" +
-	"\bposition\x18\x04 \x01(\x05R\bposition\"\xa1\x02\n" +
+	"\bposition\x18\x04 \x01(\x05R\bposition\x12'\n" +
+	"\radmin_user_id\x18\x05 \x01(\rH\x00R\vadminUserId\x88\x01\x01\x12?\n" +
+	"\rcreator_entry\x18\x06 \x01(\v2\x1a.ruumble.store.v1.ACLEntryR\fcreatorEntryB\x10\n" +
+	"\x0e_admin_user_id\"\xa1\x01\n" +
+	"\bACLEntry\x12\x1d\n" +
+	"\n" +
+	"apply_here\x18\x01 \x01(\bR\tapplyHere\x12\x1d\n" +
+	"\n" +
+	"apply_subs\x18\x02 \x01(\bR\tapplySubs\x12\x17\n" +
+	"\auser_id\x18\x03 \x01(\x05R\x06userId\x12\x14\n" +
+	"\x05group\x18\x04 \x01(\tR\x05group\x12\x14\n" +
+	"\x05grant\x18\x05 \x01(\rR\x05grant\x12\x12\n" +
+	"\x04deny\x18\x06 \x01(\rR\x04deny\"\x84\x01\n" +
+	"\bACLGroup\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\ainherit\x18\x02 \x01(\bR\ainherit\x12 \n" +
+	"\vinheritable\x18\x03 \x01(\bR\vinheritable\x12\x10\n" +
+	"\x03add\x18\x04 \x03(\rR\x03add\x12\x16\n" +
+	"\x06remove\x18\x05 \x03(\rR\x06remove\"\xae\x01\n" +
+	"\x06SetACL\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\x12!\n" +
+	"\finherit_acls\x18\x02 \x01(\bR\vinheritAcls\x122\n" +
+	"\x06groups\x18\x03 \x03(\v2\x1a.ruumble.store.v1.ACLGroupR\x06groups\x12.\n" +
+	"\x04acls\x18\x04 \x03(\v2\x1a.ruumble.store.v1.ACLEntryR\x04acls\"\xa1\x02\n" +
 	"\rUpdateChannel\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\rR\tchannelId\x12 \n" +
@@ -1027,38 +1318,45 @@ func file_ruumble_store_v1_store_proto_rawDescGZIP() []byte {
 	return file_ruumble_store_v1_store_proto_rawDescData
 }
 
-var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_ruumble_store_v1_store_proto_goTypes = []any{
 	(*Command)(nil),        // 0: ruumble.store.v1.Command
 	(*Actor)(nil),          // 1: ruumble.store.v1.Actor
 	(*CreateChannel)(nil),  // 2: ruumble.store.v1.CreateChannel
-	(*UpdateChannel)(nil),  // 3: ruumble.store.v1.UpdateChannel
-	(*RemoveChannel)(nil),  // 4: ruumble.store.v1.RemoveChannel
-	(*RegisterUser)(nil),   // 5: ruumble.store.v1.RegisterUser
-	(*UpdateUser)(nil),     // 6: ruumble.store.v1.UpdateUser
-	(*UnregisterUser)(nil), // 7: ruumble.store.v1.UnregisterUser
-	(*Ban)(nil),            // 8: ruumble.store.v1.Ban
-	(*SetBans)(nil),        // 9: ruumble.store.v1.SetBans
-	(*AddBan)(nil),         // 10: ruumble.store.v1.AddBan
-	(*Result)(nil),         // 11: ruumble.store.v1.Result
+	(*ACLEntry)(nil),       // 3: ruumble.store.v1.ACLEntry
+	(*ACLGroup)(nil),       // 4: ruumble.store.v1.ACLGroup
+	(*SetACL)(nil),         // 5: ruumble.store.v1.SetACL
+	(*UpdateChannel)(nil),  // 6: ruumble.store.v1.UpdateChannel
+	(*RemoveChannel)(nil),  // 7: ruumble.store.v1.RemoveChannel
+	(*RegisterUser)(nil),   // 8: ruumble.store.v1.RegisterUser
+	(*UpdateUser)(nil),     // 9: ruumble.store.v1.UpdateUser
+	(*UnregisterUser)(nil), // 10: ruumble.store.v1.UnregisterUser
+	(*Ban)(nil),            // 11: ruumble.store.v1.Ban
+	(*SetBans)(nil),        // 12: ruumble.store.v1.SetBans
+	(*AddBan)(nil),         // 13: ruumble.store.v1.AddBan
+	(*Result)(nil),         // 14: ruumble.store.v1.Result
 }
 var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	1,  // 0: ruumble.store.v1.Command.actor:type_name -> ruumble.store.v1.Actor
 	2,  // 1: ruumble.store.v1.Command.create_channel:type_name -> ruumble.store.v1.CreateChannel
-	3,  // 2: ruumble.store.v1.Command.update_channel:type_name -> ruumble.store.v1.UpdateChannel
-	4,  // 3: ruumble.store.v1.Command.remove_channel:type_name -> ruumble.store.v1.RemoveChannel
-	5,  // 4: ruumble.store.v1.Command.register_user:type_name -> ruumble.store.v1.RegisterUser
-	6,  // 5: ruumble.store.v1.Command.update_user:type_name -> ruumble.store.v1.UpdateUser
-	7,  // 6: ruumble.store.v1.Command.unregister_user:type_name -> ruumble.store.v1.UnregisterUser
-	9,  // 7: ruumble.store.v1.Command.set_bans:type_name -> ruumble.store.v1.SetBans
-	10, // 8: ruumble.store.v1.Command.add_ban:type_name -> ruumble.store.v1.AddBan
-	8,  // 9: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
-	8,  // 10: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	6,  // 2: ruumble.store.v1.Command.update_channel:type_name -> ruumble.store.v1.UpdateChannel
+	7,  // 3: ruumble.store.v1.Command.remove_channel:type_name -> ruumble.store.v1.RemoveChannel
+	8,  // 4: ruumble.store.v1.Command.register_user:type_name -> ruumble.store.v1.RegisterUser
+	9,  // 5: ruumble.store.v1.Command.update_user:type_name -> ruumble.store.v1.UpdateUser
+	10, // 6: ruumble.store.v1.Command.unregister_user:type_name -> ruumble.store.v1.UnregisterUser
+	12, // 7: ruumble.store.v1.Command.set_bans:type_name -> ruumble.store.v1.SetBans
+	13, // 8: ruumble.store.v1.Command.add_ban:type_name -> ruumble.store.v1.AddBan
+	5,  // 9: ruumble.store.v1.Command.set_acl:type_name -> ruumble.store.v1.SetACL
+	3,  // 10: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
+	4,  // 11: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 12: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
+	11, // 13: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
+	11, // 14: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_store_v1_store_proto_init() }
@@ -1075,16 +1373,18 @@ func file_ruumble_store_v1_store_proto_init() {
 		(*Command_UnregisterUser)(nil),
 		(*Command_SetBans)(nil),
 		(*Command_AddBan)(nil),
+		(*Command_SetAcl)(nil),
 	}
-	file_ruumble_store_v1_store_proto_msgTypes[3].OneofWrappers = []any{}
+	file_ruumble_store_v1_store_proto_msgTypes[2].OneofWrappers = []any{}
 	file_ruumble_store_v1_store_proto_msgTypes[6].OneofWrappers = []any{}
+	file_ruumble_store_v1_store_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_store_v1_store_proto_rawDesc), len(file_ruumble_store_v1_store_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

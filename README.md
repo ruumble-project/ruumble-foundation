@@ -6,9 +6,10 @@ keeps all stored state replicated through Raft, so a node can fail or be updated
 
 What there is so far: nodes that serve Mumble clients with one channel and voice over the TCP tunnel, and the
 interconnect between them (ADR-0032): every node shows the users of the others and forwards voice to them, so two
-clients on different nodes hear each other. Stored state goes through Raft (ADR-0035): so far the channel tree, which
-Mumble clients create and change and every node shows, after a restart too. ACLs, registered users, text and UDP
-follow. The design lives in the site office,
+clients on different nodes hear each other. Stored state goes through Raft (ADR-0035): the channel tree, ACLs and groups,
+registered users and bans, all managed with Mumble's own dialogs. Permissions follow Mumble's rules as
+`spec/rules/mumble-acl.md` in the site office documents them (ADR-0036). Text messages, moving, muting and kicking
+others, and listening work across nodes. Whisper, temporary channels and UDP follow. The design lives in the site office,
 [`ruumble-project/ruumble-site-office`](https://github.com/ruumble-project/ruumble-site-office):
 
 - [ADR-0029](https://github.com/ruumble-project/ruumble-site-office/blob/main/docs/decisions/0029-high-availability.md): high availability, requirements and design
@@ -56,8 +57,10 @@ node marked `"arbiter": true` in the cluster file takes no clients and gets no v
 majority, so two nodes that serve clients survive the loss of either.
 
 Every node, an arbiter too, keeps its state in `-data`: the store (`store.db`) and Raft's log and snapshots
-(`raft/`). Back the directory up. Until ACLs come, only the certificate hashes listed in the `-admins` file (one per
-line, as Mumble shows them) may create, change and remove channels; everyone may move between them.
+(`raft/`). Back the directory up. A new store starts with Mumble's default ACL: everyone may enter, speak, write and
+register themselves, registered users may make temporary channels, the root's group `admin` may do everything. The
+certificate hashes in the `-admins` file (one per line, as Mumble shows them) have every permission everywhere and
+cannot be locked out; use them to set up the ACLs, then manage the building through the groups.
 
 ## Layout
 
@@ -65,6 +68,7 @@ line, as Mumble shows them) may create, change and remove channels; everyone may
 |---|---|
 | `cmd/foundation` | The node binary |
 | `internal/voice` | The side Mumble clients talk to: handshake, users, voice forwarding; users and voice of the other nodes |
+| `internal/acl` | Mumble's permission evaluation: ACL entries, groups, selectors, written from `spec/rules/mumble-acl.md` |
 | `internal/store` | The state the Raft log is applied to: SQLite, one transaction per entry with its index, snapshots |
 | `internal/consensus` | Raft (hashicorp/raft) over streams of the interconnect, commands taken on any node and appended by the leader; `Local` for a node on its own |
 | `internal/mesh` | The interconnect: QUIC between nodes, pinned node keys, live state on a control stream, voice and pings as datagrams |

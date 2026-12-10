@@ -96,6 +96,8 @@ message UserCommand {
     optional bool deaf = 3;
     optional bool suppress = 4;
     optional bool priority_speaker = 5;
+    // Clearing another user's comment (ResetUserContent, spec/rules/mumble-acl.md 6.10): only "" is sent.
+    optional string comment = 6;
   }
 
   message Kick {

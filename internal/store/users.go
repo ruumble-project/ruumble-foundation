@@ -123,7 +123,10 @@ func unregisterUser(tx *sql.Tx, c *storev1.UnregisterUser) (*storev1.Result, Cha
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, Change{}, refuse("no registered user %d", c.UserId)
 	}
-	return &storev1.Result{}, Change{UsersRemoved: []uint32{c.UserId}}, nil
+	if err := forgetUser(tx, c.UserId); err != nil {
+		return nil, Change{}, err
+	}
+	return &storev1.Result{}, Change{UsersRemoved: []uint32{c.UserId}, ACL: true}, nil
 }
 
 func user(q querier, where string, arg any) (User, error) {

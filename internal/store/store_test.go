@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
+	"github.com/ruumble-project/ruumble-foundation/internal/acl"
 )
 
 func open(t *testing.T) *Store {
@@ -237,5 +238,50 @@ func TestBans(t *testing.T) {
 	}
 	if _, ok := Banned(bans, "cc", net.ParseIP("192.0.2.1"), 62000); ok {
 		t.Error("certificate still banned after the minute")
+	}
+}
+
+func TestACLInTheStore(t *testing.T) {
+	s := open(t)
+	// A fresh store has the default root (spec/rules/mumble-acl.md 10.1).
+	tr, err := s.Tree()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tr.Effective(acl.User{ID: acl.NoUser}, 0); got != 0x80B0E {
+		t.Errorf("unregistered on a fresh root: %#x", got)
+	}
+	mustApply(t, s, 1, reg("aa", "Alice")) // user 1
+	// A channel made by alice gets her admin group: with the default root she has Write there.
+	mustApply(t, s, 2, &storev1.Command{Command: &storev1.Command_CreateChannel{CreateChannel: &storev1.CreateChannel{ParentId: 0, Name: "Kitchen", AdminUserId: proto.Uint32(1)}}})
+	tr, _ = s.Tree()
+	if got := tr.Effective(acl.User{ID: 1}, 1); got != 0xFFF {
+		t.Errorf("alice in her kitchen: %#x", got)
+	}
+	// SetACL drops ids that are not registered users, keeps the rest in order.
+	mustApply(t, s, 3, &storev1.Command{Command: &storev1.Command_SetAcl{SetAcl: &storev1.SetACL{
+		ChannelId: 1, InheritAcls: true,
+		Groups: []*storev1.ACLGroup{{Name: "cooks", Inherit: true, Inheritable: true, Add: []uint32{1, 99}}},
+		Acls: []*storev1.ACLEntry{
+			{ApplyHere: true, ApplySubs: true, UserId: -1, Group: "all", Deny: acl.Speak},
+			{ApplyHere: true, ApplySubs: true, UserId: -1, Group: "cooks", Grant: acl.Speak},
+			{ApplyHere: true, UserId: 99, Grant: acl.Write},
+		},
+	}}})
+	tr, _ = s.Tree()
+	if n := len(tr[1].ACL); n != 2 {
+		t.Errorf("%d entries, want the one for user 99 dropped", n)
+	}
+	if g := tr[1].Groups["cooks"]; len(g.Add) != 1 || g.Add[0] != 1 {
+		t.Errorf("cooks %+v", g)
+	}
+	if tr.Effective(acl.User{ID: acl.NoUser}, 1)&acl.Speak != 0 || tr.Effective(acl.User{ID: 1}, 1)&acl.Speak == 0 {
+		t.Error("speak in the kitchen should be for cooks only")
+	}
+	// Unregistering takes the user out of every group and entry.
+	mustApply(t, s, 4, &storev1.Command{Command: &storev1.Command_UnregisterUser{UnregisterUser: &storev1.UnregisterUser{UserId: 1}}})
+	tr, _ = s.Tree()
+	if g := tr[1].Groups["cooks"]; len(g.Add) != 0 || len(tr[1].Groups["admin"].Add) != 0 {
+		t.Errorf("after unregistering: cooks %+v, admin %+v", g, tr[1].Groups["admin"])
 	}
 }

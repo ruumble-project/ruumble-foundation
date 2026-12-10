@@ -10,12 +10,6 @@ import (
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
 )
 
-// Mumble's permission bits for registering (ADR-0036).
-const (
-	permRegister     = 0x40000
-	permSelfRegister = 0x80000
-)
-
 // registered looks up the registered user behind a certificate; ok is false without state or registration.
 func (s *Server) registered(certHash string) (store.User, bool) {
 	if s.cfg.State == nil || certHash == "" {
@@ -40,10 +34,11 @@ func (s *Server) nameOwner(name string) string {
 func (s *Server) register(actor *user, target uint32) {
 	s.mu.Lock()
 	var hash, name, comment string
+	already := false
 	if o := s.users[target]; o != nil {
-		hash, name, comment = o.certHash, o.name, o.comment
+		hash, name, comment, already = o.certHash, o.name, o.comment, o.userID != 0
 	} else if r := s.remote[target]; r != nil {
-		hash, name, comment = r.s.CertHash, r.s.Name, r.s.Comment
+		hash, name, comment, already = r.s.CertHash, r.s.Name, r.s.Comment, r.s.UserId != nil
 	}
 	s.mu.Unlock()
 	need := uint32(permRegister)
@@ -53,7 +48,7 @@ func (s *Server) register(actor *user, target uint32) {
 	switch {
 	case s.cfg.State == nil:
 		deniedText(actor, "This node keeps no registrations.")
-	case s.permissionsOf(actor)&need == 0:
+	case already || !s.has(actor, store.Root, need):
 		denied(actor, store.Root, need)
 	case hash == "":
 		actor.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_MissingCertificate.Enum(), Session: proto.Uint32(target)})
@@ -117,7 +112,7 @@ func (s *Server) userList(u *user, l *mumbleproto.UserList) {
 		deniedText(u, "This node keeps no registrations.")
 		return
 	}
-	if s.permissionsOf(u)&permRegister == 0 {
+	if !s.has(u, store.Root, permRegister) {
 		denied(u, store.Root, permRegister)
 		return
 	}
@@ -149,6 +144,13 @@ func (s *Server) userList(u *user, l *mumbleproto.UserList) {
 
 // queryUsers fills in names for user ids and ids for names.
 func (s *Server) queryUsers(u *user, q *mumbleproto.QueryUsers) {
+	// Only for users with Write somewhere; others get no answer at all (6.11).
+	s.mu.Lock()
+	ok := s.writeAnywhere(u)
+	s.mu.Unlock()
+	if !ok {
+		return
+	}
 	out := &mumbleproto.QueryUsers{}
 	if s.cfg.State != nil {
 		for _, id := range q.Ids {

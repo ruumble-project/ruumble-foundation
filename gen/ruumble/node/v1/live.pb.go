@@ -709,8 +709,10 @@ type UserCommand_Change struct {
 	Deaf            *bool                  `protobuf:"varint,3,opt,name=deaf,proto3,oneof" json:"deaf,omitempty"`
 	Suppress        *bool                  `protobuf:"varint,4,opt,name=suppress,proto3,oneof" json:"suppress,omitempty"`
 	PrioritySpeaker *bool                  `protobuf:"varint,5,opt,name=priority_speaker,json=prioritySpeaker,proto3,oneof" json:"priority_speaker,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Clearing another user's comment (ResetUserContent, spec/rules/mumble-acl.md 6.10): only "" is sent.
+	Comment       *string `protobuf:"bytes,6,opt,name=comment,proto3,oneof" json:"comment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UserCommand_Change) Reset() {
@@ -776,6 +778,13 @@ func (x *UserCommand_Change) GetPrioritySpeaker() bool {
 		return *x.PrioritySpeaker
 	}
 	return false
+}
+
+func (x *UserCommand_Change) GetComment() string {
+	if x != nil && x.Comment != nil {
+		return *x.Comment
+	}
+	return ""
 }
 
 type UserCommand_Kick struct {
@@ -865,24 +874,27 @@ const file_ruumble_node_v1_live_proto_rawDesc = "" +
 	"\fREASON_MOVED\x10\x02\">\n" +
 	"\n" +
 	"NodeStatus\x120\n" +
-	"\x05state\x18\x01 \x01(\x0e2\x1a.ruumble.node.v1.NodeStateR\x05state\"\xe4\x03\n" +
+	"\x05state\x18\x01 \x01(\x0e2\x1a.ruumble.node.v1.NodeStateR\x05state\"\x8f\x04\n" +
 	"\vUserCommand\x12#\n" +
 	"\ractor_session\x18\x01 \x01(\rR\factorSession\x12\x18\n" +
 	"\asession\x18\x02 \x01(\rR\asession\x12=\n" +
 	"\x06change\x18\x03 \x01(\v2#.ruumble.node.v1.UserCommand.ChangeH\x00R\x06change\x127\n" +
-	"\x04kick\x18\x04 \x01(\v2!.ruumble.node.v1.UserCommand.KickH\x00R\x04kick\x1a\xf2\x01\n" +
+	"\x04kick\x18\x04 \x01(\v2!.ruumble.node.v1.UserCommand.KickH\x00R\x04kick\x1a\x9d\x02\n" +
 	"\x06Change\x12\"\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\rH\x00R\tchannelId\x88\x01\x01\x12\x17\n" +
 	"\x04mute\x18\x02 \x01(\bH\x01R\x04mute\x88\x01\x01\x12\x17\n" +
 	"\x04deaf\x18\x03 \x01(\bH\x02R\x04deaf\x88\x01\x01\x12\x1f\n" +
 	"\bsuppress\x18\x04 \x01(\bH\x03R\bsuppress\x88\x01\x01\x12.\n" +
-	"\x10priority_speaker\x18\x05 \x01(\bH\x04R\x0fprioritySpeaker\x88\x01\x01B\r\n" +
+	"\x10priority_speaker\x18\x05 \x01(\bH\x04R\x0fprioritySpeaker\x88\x01\x01\x12\x1d\n" +
+	"\acomment\x18\x06 \x01(\tH\x05R\acomment\x88\x01\x01B\r\n" +
 	"\v_channel_idB\a\n" +
 	"\x05_muteB\a\n" +
 	"\x05_deafB\v\n" +
 	"\t_suppressB\x13\n" +
-	"\x11_priority_speaker\x1a\x1e\n" +
+	"\x11_priority_speakerB\n" +
+	"\n" +
+	"\b_comment\x1a\x1e\n" +
 	"\x04Kick\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reasonB\t\n" +
 	"\acommand\"\xd6\x01\n" +

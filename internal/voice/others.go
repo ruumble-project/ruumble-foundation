@@ -5,14 +5,8 @@ import (
 
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
 	nodev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/node/v1"
+	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
-)
-
-// Mumble's permission bits for acting on others (ADR-0036).
-const (
-	permMuteDeafen = 0x10
-	permKick       = 0x10000
-	permBan        = 0x20000
 )
 
 // speaks says whether u's voice goes anywhere: not muted by itself or by others, not suppressed.
@@ -55,46 +49,70 @@ func (s *Server) changeOther(actor *user, st *mumbleproto.UserState) {
 	if !ok {
 		return // gone meanwhile
 	}
-	perms := s.permissionsOf(actor)
 	ch := &nodev1.UserCommand_Change{}
+	act := false
 	if st.ChannelId != nil {
+		dest := st.GetChannelId()
 		s.mu.Lock()
-		_, exists := s.channels[st.GetChannelId()]
+		_, exists := s.channels[dest]
 		s.mu.Unlock()
-		if !exists {
+		if !exists || dest == from {
 			return
 		}
-		if perms&permMove == 0 {
+		// 6.1: Move in the target's channel; then the actor's Move or the target's Enter in the destination.
+		if !s.has(actor, from, permMove) {
 			denied(actor, from, permMove)
 			return
 		}
-		ch.ChannelId = proto.Uint32(st.GetChannelId())
+		s.mu.Lock()
+		ok := s.permsLocked(actor, dest)&permMove != 0 || s.sessionPerms(target, dest)&permEnter != 0
+		s.mu.Unlock()
+		if !ok {
+			deniedFor(actor, dest, permEnter, target)
+			return
+		}
+		ch.ChannelId = proto.Uint32(dest)
+		act = true
 	}
 	if st.Mute != nil || st.Deaf != nil || st.Suppress != nil || st.PrioritySpeaker != nil {
-		if perms&permMuteDeafen == 0 {
+		// 6.6: MuteDeafen in the target's channel; suppressing by hand is never allowed, only unsuppressing.
+		if !s.has(actor, from, permMuteDeafen) || st.GetSuppress() {
 			denied(actor, from, permMuteDeafen)
 			return
 		}
 		ch.Mute, ch.Deaf, ch.Suppress, ch.PrioritySpeaker = st.Mute, st.Deaf, st.Suppress, st.PrioritySpeaker
+		act = true
 	}
-	if st.SelfMute != nil || st.SelfDeaf != nil || st.Comment != nil {
-		// Only the user itself sets these; resetting others' comments comes with ACLs.
-		denied(actor, from, permWrite)
-		return
+	if st.Comment != nil {
+		// 6.10: clearing only, with ResetUserContent on the root.
+		if !s.has(actor, store.Root, permResetUserContent) {
+			denied(actor, store.Root, permResetUserContent)
+			return
+		}
+		if st.GetComment() != "" {
+			actor.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_TextTooLong.Enum()})
+			return
+		}
+		ch.Comment = proto.String("")
+		act = true
 	}
-	s.command(home, &nodev1.UserCommand{ActorSession: actor.session, Session: target, Command: &nodev1.UserCommand_Change_{Change: ch}})
+	// Self mute, self deaf and listening aimed at others are dropped silently (6.2, 6.13).
+	if act {
+		s.command(home, &nodev1.UserCommand{ActorSession: actor.session, Session: target, Command: &nodev1.UserCommand_Change_{Change: ch}})
+	}
 }
 
 // kick handles a UserRemove from a client: kicking another user, here or on its home node.
 func (s *Server) kick(actor *user, rm *mumbleproto.UserRemove) {
+	// A kick needs Kick or Ban on the root, a ban needs Ban (6.8).
 	if rm.GetBan() {
-		if s.permissionsOf(actor)&permBan == 0 {
+		if !s.has(actor, store.Root, permBan) {
 			denied(actor, store.Root, permBan)
 			return
 		}
 		s.ban(actor, rm)
-	} else if s.permissionsOf(actor)&permKick == 0 {
-		denied(actor, store.Root, permKick)
+	} else if !s.has(actor, store.Root, permKick|permBan) {
+		denied(actor, store.Root, permKick|permBan)
 		return
 	}
 	s.mu.Lock()
@@ -145,9 +163,17 @@ func (s *Server) applyCommand(c *nodev1.UserCommand) {
 		changed := false
 		if ch.ChannelId != nil {
 			if _, ok := s.channels[ch.GetChannelId()]; ok && ch.GetChannelId() != u.channel {
-				u.channel = ch.GetChannelId()
+				s.enterChannel(u, ch.GetChannelId())
 				out.ChannelId = proto.Uint32(u.channel)
 				changed = true
+			}
+		}
+		if ch.Comment != nil && u.comment != "" {
+			u.comment = ""
+			out.Comment = proto.String("")
+			changed = true
+			if u.userID != 0 && s.cfg.State != nil {
+				s.propose(u, &storev1.Command{Command: &storev1.Command_UpdateUser{UpdateUser: &storev1.UpdateUser{UserId: u.userID, Comment: proto.String("")}}})
 			}
 		}
 		// Deafening mutes as well, unmuting undeafens, as Mumble does for self mute and deaf.

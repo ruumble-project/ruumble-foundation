@@ -9,10 +9,7 @@ import (
 )
 
 // Listening (ADR-0027, ADR-0036): a user hears a channel as if in it, wherever it is, with the "listen" context.
-const (
-	permListen    = 0x800
-	contextListen = 3
-)
+const contextListen = 3
 
 // listeningIDs is u's listened channels, sorted, for the live state and for clients.
 func (u *user) listeningIDs() []uint32 {
@@ -32,7 +29,7 @@ func (s *Server) listenChanges(u *user, st *mumbleproto.UserState, out *mumblepr
 		if _, ok := s.channels[c]; !ok || u.listening[c] {
 			continue
 		}
-		if s.permissionsOf(u)&permListen == 0 {
+		if s.permsLocked(u, c)&permListen == 0 {
 			denied(u, c, permListen)
 			continue
 		}

@@ -54,6 +54,8 @@ type Change struct {
 	// Registered users created or changed, in their new state, and removed (ADR-0036).
 	Users        []User
 	UsersRemoved []uint32
+	// ACL says permissions may have changed: ACLs or groups were set, or a channel was created with its creator's.
+	ACL bool
 }
 
 // Store is one node's store.
@@ -74,7 +76,8 @@ CREATE TABLE IF NOT EXISTS channels (
 	parent INTEGER NOT NULL,
 	name TEXT NOT NULL,
 	description TEXT NOT NULL DEFAULT '',
-	position INTEGER NOT NULL DEFAULT 0
+	position INTEGER NOT NULL DEFAULT 0,
+	inherit_acls INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS links (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b));
 CREATE TABLE IF NOT EXISTS commands (id BLOB PRIMARY KEY, idx INTEGER NOT NULL, result BLOB NOT NULL);
@@ -97,7 +100,11 @@ func (s *Store) open() error {
 		return err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + usersSchema + bansSchema); err != nil {
+	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema); err != nil {
+		db.Close()
+		return fmt.Errorf("store %s: %w", s.path, err)
+	}
+	if err := seedACL(db); err != nil {
 		db.Close()
 		return fmt.Errorf("store %s: %w", s.path, err)
 	}
@@ -240,7 +247,7 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 	s.release()
 	watch := s.watch
 	s.mu.Unlock()
-	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0) {
+	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL) {
 		watch(change)
 	}
 	return res, nil
@@ -264,6 +271,8 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return setBans(tx, c.SetBans)
 	case *storev1.Command_AddBan:
 		return addBan(tx, c.AddBan)
+	case *storev1.Command_SetAcl:
+		return setACL(tx, c.SetAcl)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)
@@ -310,11 +319,14 @@ func createChannel(tx *sql.Tx, c *storev1.CreateChannel) (*storev1.Result, Chang
 		id, c.ParentId, strings.TrimSpace(c.Name), c.Description, c.Position); err != nil {
 		return nil, Change{}, err
 	}
+	if err := creatorACL(tx, id, c); err != nil {
+		return nil, Change{}, err
+	}
 	ch, err := channel(tx, id)
 	if err != nil {
 		return nil, Change{}, err
 	}
-	return &storev1.Result{ChannelId: id}, Change{Updated: []Channel{ch}}, nil
+	return &storev1.Result{ChannelId: id}, Change{Updated: []Channel{ch}, ACL: true}, nil
 }
 
 func updateChannel(tx *sql.Tx, c *storev1.UpdateChannel) (*storev1.Result, Change, error) {
@@ -460,6 +472,9 @@ func removeChannel(tx *sql.Tx, c *storev1.RemoveChannel) (*storev1.Result, Chang
 			return nil, Change{}, err
 		}
 		if _, err := tx.Exec(`DELETE FROM channels WHERE id = ?`, id); err != nil {
+			return nil, Change{}, err
+		}
+		if err := forgetChannel(tx, id); err != nil {
 			return nil, Change{}, err
 		}
 		change.Removed = append(change.Removed, id)

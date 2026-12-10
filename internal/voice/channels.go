@@ -9,6 +9,7 @@ import (
 
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
+	"github.com/ruumble-project/ruumble-foundation/internal/acl"
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
 )
 
@@ -23,40 +24,42 @@ type State interface {
 	UserByID(id uint32) (store.User, bool)
 	RegisteredUsers() ([]store.User, error)
 	Bans() ([]*storev1.Ban, error)
+	// Tree is the channels with their ACLs and groups (ADR-0036).
+	Tree() (acl.Tree, error)
 }
 
-// Mumble's permission bits that the node grants.
+// Mumble's permission bits, as spec/rules/mumble-acl.md Section 2 lists them.
 const (
-	permWrite       = 0x1
-	permTraverse    = 0x2
-	permEnter       = 0x4
-	permSpeak       = 0x8
-	permMove        = 0x20
-	permMakeChannel = 0x40
-	permLinkChannel = 0x80
-	permWhisper     = 0x100
-	permTextMessage = 0x200
-
-	// Everyone, in every channel.
-	permissions = permTraverse | permEnter | permSpeak | permWhisper | permTextMessage | permSelfRegister | permListen
-	// Admins listed by certificate hash, until ACLs come (ADR-0035).
-	adminPermissions = permissions | permWrite | permMove | permMakeChannel | permLinkChannel | permRegister | permMuteDeafen | permKick | permBan
+	permWrite            = acl.Write
+	permEnter            = acl.Enter
+	permSpeak            = acl.Speak
+	permMuteDeafen       = acl.MuteDeafen
+	permMove             = acl.Move
+	permMakeChannel      = acl.MakeChannel
+	permLinkChannel      = acl.LinkChannel
+	permTextMessage      = acl.TextMessage
+	permMakeTempChannel  = acl.MakeTempChannel
+	permListen           = acl.Listen
+	permKick             = acl.Kick
+	permBan              = acl.Ban
+	permRegister         = acl.Register
+	permSelfRegister     = acl.SelfRegister
+	permResetUserContent = acl.ResetUserContent
 )
 
 const proposeTimeout = 5 * time.Second
 
-func (s *Server) permissionsOf(u *user) uint32 {
-	if u.certHash != "" && s.cfg.Admins[u.certHash] {
-		return adminPermissions
-	}
-	return permissions
-}
-
-// loadChannels reads the tree from the state. Called with s.mu held.
+// loadChannels reads the tree and its ACLs from the state. Called with s.mu held.
 func (s *Server) loadChannels() {
 	s.channels = map[uint32]store.Channel{store.Root: {ID: store.Root, Name: "Root"}}
+	s.tree = acl.Tree{store.Root: acl.DefaultRoot()}
 	if s.cfg.State == nil {
 		return
+	}
+	if t, err := s.cfg.State.Tree(); err == nil {
+		s.tree = t
+	} else {
+		s.log.Error("reading ACLs", "err", err)
 	}
 	chs, err := s.cfg.State.Channels()
 	if err != nil {
@@ -125,6 +128,18 @@ func (s *Server) sendChannels(u *user) {
 	}
 }
 
+// heardBy is heard, narrowed to the linked channels where the speaker has Speak (spec/rules/mumble-acl.md 6.3).
+// Called with s.mu held.
+func (s *Server) heardBy(speaker, channel uint32) map[uint32]bool {
+	out := s.heard(channel)
+	for c := range out {
+		if c != channel && s.sessionPerms(speaker, c)&permSpeak == 0 {
+			delete(out, c)
+		}
+	}
+	return out
+}
+
 // heard is the set of channels whose users hear normal speech in channel: the channel and every channel linked to
 // it, directly or through others, as Mumble does. Called with s.mu held.
 func (s *Server) heard(channel uint32) map[uint32]bool {
@@ -149,6 +164,20 @@ func (s *Server) StoreChanged(ch store.Change) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.usersChanged(ch)
+	if !ch.Reset {
+		// Permissions follow every change: ACLs, groups, channels, registrations (Section 14). After a change to
+		// ACLs every client learns again which channels it may enter (7.2, step 9).
+		defer func() {
+			s.reloadTree()
+			if ch.ACL {
+				for _, u := range s.users {
+					for _, c := range s.orderedChannels() {
+						u.send(s.canEnterState(u, c.ID))
+					}
+				}
+			}
+		}()
+	}
 	if ch.Reset {
 		s.loadChannels()
 		for _, u := range s.users {
@@ -164,14 +193,28 @@ func (s *Server) StoreChanged(ch store.Change) {
 			s.log.Info("channel created", "id", c.ID, "name", c.Name)
 		}
 	}
+	if len(ch.Removed) > 0 {
+		if t, err := s.cfg.State.Tree(); err == nil {
+			s.tree = t
+		}
+	}
 	for _, id := range ch.Removed {
-		to := ch.MoveTo[id]
 		for _, u := range s.users {
-			if u.channel == id {
-				u.channel = to
-				s.broadcast(&mumbleproto.UserState{Session: proto.Uint32(u.session), ChannelId: proto.Uint32(to)})
-				s.announce(u)
+			if u.channel != id {
+				continue
 			}
+			// Up from the removed channel's parent to the first channel the user may enter; the root at last (6.1).
+			to := ch.MoveTo[id]
+			for to != store.Root {
+				u.perms = nil
+				if s.permsLocked(u, to)&acl.Enter != 0 {
+					break
+				}
+				to = s.channels[to].Parent
+			}
+			s.enterChannel(u, to)
+			s.broadcast(&mumbleproto.UserState{Session: proto.Uint32(u.session), ChannelId: proto.Uint32(to)})
+			s.announce(u)
 		}
 		s.stopListening(id)
 		delete(s.channels, id)
@@ -186,6 +229,16 @@ func denied(u *user, channel uint32, perm uint32) {
 		ChannelId:  proto.Uint32(channel),
 		Permission: proto.Uint32(perm),
 		Session:    proto.Uint32(u.session),
+	})
+}
+
+// deniedFor tells actor that session (another user) lacks perm in channel (6.1, step 3).
+func deniedFor(actor *user, channel, perm, session uint32) {
+	actor.send(&mumbleproto.PermissionDenied{
+		Type:       mumbleproto.PermissionDenied_Permission.Enum(),
+		ChannelId:  proto.Uint32(channel),
+		Permission: proto.Uint32(perm),
+		Session:    proto.Uint32(session),
 	})
 }
 
@@ -210,68 +263,133 @@ func (s *Server) propose(u *user, cmd *storev1.Command) {
 	}()
 }
 
-// channelState creates a channel (no id) or changes one (with id), for admins only until ACLs.
+// channelStateFrom creates a channel (no id) or changes one (with id), checked as spec/rules/mumble-acl.md 6.5 and
+// 6.6 say.
 func (s *Server) channelStateFrom(u *user, st *mumbleproto.ChannelState) {
 	if s.cfg.State == nil {
 		deniedText(u, "This node keeps no channels.")
 		return
 	}
-	perms := s.permissionsOf(u)
 	if st.ChannelId == nil {
-		parent := st.GetParent()
-		if perms&permMakeChannel == 0 {
-			denied(u, parent, permMakeChannel)
-			return
-		}
-		s.propose(u, &storev1.Command{Command: &storev1.Command_CreateChannel{CreateChannel: &storev1.CreateChannel{
-			ParentId: parent, Name: st.GetName(), Description: st.GetDescription(), Position: st.GetPosition(),
-		}}})
+		s.createChannel(u, st)
 		return
 	}
 	id := st.GetChannelId()
-	needed := uint32(permWrite)
-	if len(st.Links) > 0 || len(st.LinksAdd) > 0 || len(st.LinksRemove) > 0 {
-		needed |= permLinkChannel
-	}
-	if perms&needed != needed {
-		denied(u, id, needed)
+	s.mu.Lock()
+	cur, ok := s.channels[id]
+	_, newParentOK := s.channels[st.GetParent()]
+	s.mu.Unlock()
+	if !ok {
 		return
 	}
-	upd := &storev1.UpdateChannel{ChannelId: id, LinkAdd: st.LinksAdd, LinkRemove: st.LinksRemove}
-	if st.Parent != nil {
+	upd := &storev1.UpdateChannel{ChannelId: id}
+	if st.Parent != nil && st.GetParent() != cur.Parent && id != store.Root {
+		if !newParentOK || s.below(st.GetParent(), id) {
+			return // silently, 6.6
+		}
+		if !s.has(u, id, permWrite) {
+			denied(u, id, permWrite)
+			return
+		}
+		if !s.has(u, st.GetParent(), permMakeChannel) {
+			denied(u, st.GetParent(), permMakeChannel)
+			return
+		}
 		upd.ParentId = proto.Uint32(st.GetParent())
 	}
-	if st.Name != nil {
-		upd.Name = proto.String(st.GetName())
-	}
-	if st.Description != nil {
-		upd.Description = proto.String(st.GetDescription())
-	}
-	if st.Position != nil {
-		upd.Position = proto.Int32(st.GetPosition())
-	}
-	if len(st.Links) > 0 {
-		// A full list of links: add what is missing, remove what is not listed.
-		s.mu.Lock()
-		have := map[uint32]bool{}
-		for _, l := range s.channels[id].Links {
-			have[l] = true
+	if st.Name != nil || st.Description != nil || st.Position != nil {
+		if (st.Name != nil && id == store.Root) || !s.has(u, id, permWrite) {
+			denied(u, id, permWrite)
+			return
 		}
-		s.mu.Unlock()
-		want := map[uint32]bool{}
-		for _, l := range st.Links {
-			want[l] = true
-			if !have[l] {
-				upd.LinkAdd = append(upd.LinkAdd, l)
+		if st.Name != nil {
+			upd.Name = proto.String(st.GetName())
+		}
+		if st.Description != nil {
+			upd.Description = proto.String(st.GetDescription())
+		}
+		if st.Position != nil {
+			upd.Position = proto.Int32(st.GetPosition())
+		}
+	}
+	if len(st.LinksAdd) > 0 || len(st.LinksRemove) > 0 {
+		if !s.has(u, id, permLinkChannel) {
+			denied(u, id, permLinkChannel)
+			return
+		}
+		for _, other := range st.LinksAdd {
+			if !s.has(u, other, permLinkChannel) {
+				denied(u, other, permLinkChannel)
+				return
 			}
 		}
-		for l := range have {
-			if !want[l] {
-				upd.LinkRemove = append(upd.LinkRemove, l)
-			}
-		}
+		upd.LinkAdd, upd.LinkRemove = st.LinksAdd, st.LinksRemove
 	}
+	// "links" in a client message is ignored, as Mumble does (6.6).
 	s.propose(u, &storev1.Command{Command: &storev1.Command_UpdateChannel{UpdateChannel: upd}})
+}
+
+// below says whether channel c is id or below it.
+func (s *Server) below(c, id uint32) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for seen := 0; seen < len(s.channels)+1; seen++ {
+		if c == id {
+			return true
+		}
+		if c == store.Root {
+			return false
+		}
+		c = s.channels[c].Parent
+	}
+	return false
+}
+
+// createChannel checks 6.5 and decides what the creator gets in the new channel: its admin group when registered,
+// and an entry with Write and Traverse if it would still lack Write there. The decision is made here, from this
+// node's view, and travels in the command (Section 14).
+func (s *Server) createChannel(u *user, st *mumbleproto.ChannelState) {
+	parent := st.GetParent()
+	s.mu.Lock()
+	_, ok := s.channels[parent]
+	s.mu.Unlock()
+	if !ok {
+		return
+	}
+	need := uint32(permMakeChannel)
+	if st.GetTemporary() {
+		need = permMakeTempChannel
+	}
+	if !s.has(u, parent, need) {
+		denied(u, parent, need)
+		return
+	}
+	if u.userID == 0 && u.certHash == "" {
+		u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_MissingCertificate.Enum(), Session: proto.Uint32(u.session)})
+		return
+	}
+	cmd := &storev1.CreateChannel{ParentId: parent, Name: st.GetName(), Description: st.GetDescription(), Position: st.GetPosition()}
+	// What the creator would have in the new channel, with an id no channel has.
+	const probe = ^uint32(0)
+	nc := &acl.Channel{ID: probe, Parent: parent, InheritACLs: true, Groups: map[string]acl.Group{}}
+	if u.userID != 0 {
+		cmd.AdminUserId = proto.Uint32(u.userID)
+		nc.Groups["admin"] = acl.Group{Name: "admin", Inherit: true, Inheritable: true, Add: []int32{int32(u.userID)}}
+	}
+	s.mu.Lock()
+	au := aclUser(u)
+	write := s.isAdmin(u) || s.treeWith(nc).Effective(au, probe)&acl.Write != 0
+	s.mu.Unlock()
+	if !write {
+		e := &storev1.ACLEntry{ApplyHere: true, UserId: -1, Grant: acl.Write | acl.Traverse}
+		if u.userID != 0 {
+			e.UserId = int32(u.userID)
+		} else {
+			e.Group = "$" + u.certHash
+		}
+		cmd.CreatorEntry = e
+	}
+	s.propose(u, &storev1.Command{Command: &storev1.Command_CreateChannel{CreateChannel: cmd}})
 }
 
 func (s *Server) channelRemove(u *user, rm *mumbleproto.ChannelRemove) {
@@ -279,19 +397,18 @@ func (s *Server) channelRemove(u *user, rm *mumbleproto.ChannelRemove) {
 		deniedText(u, "This node keeps no channels.")
 		return
 	}
-	if s.permissionsOf(u)&permWrite == 0 {
-		denied(u, rm.GetChannelId(), permWrite)
+	id := rm.GetChannelId()
+	if id == store.Root || !s.has(u, id, permWrite) {
+		denied(u, id, permWrite)
 		return
 	}
-	s.propose(u, &storev1.Command{Command: &storev1.Command_RemoveChannel{RemoveChannel: &storev1.RemoveChannel{ChannelId: rm.GetChannelId()}}})
+	s.propose(u, &storev1.Command{Command: &storev1.Command_RemoveChannel{RemoveChannel: &storev1.RemoveChannel{ChannelId: id}}})
 }
 
-// moveSelf moves u into another channel: live state, not a command (ADR-0035). Moving others comes with ACLs and
-// UserCommand (ADR-0032). Called with s.mu held; reports whether it moved.
-func (s *Server) moveSelf(u *user, channel uint32) bool {
-	if _, ok := s.channels[channel]; !ok || channel == u.channel {
-		return false
-	}
+// enterChannel puts a local user into channel, as 6.1 says happens on every change: priority speaker cleared,
+// permissions recomputed, suppress following Speak. Called with s.mu held.
+func (s *Server) enterChannel(u *user, channel uint32) {
 	u.channel = channel
-	return true
+	u.priority = false
+	s.forget(u)
 }
