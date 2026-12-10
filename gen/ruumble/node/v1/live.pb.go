@@ -155,7 +155,13 @@ type Session struct {
 	// True for Ruumble Client, which can move between nodes without a reconnect.
 	RuumbleClient bool `protobuf:"varint,16,opt,name=ruumble_client,json=ruumbleClient,proto3" json:"ruumble_client,omitempty"`
 	// The user's comment (HTML, at most 5000 characters). For registered users it is stored too (ADR-0036).
-	Comment       string `protobuf:"bytes,17,opt,name=comment,proto3" json:"comment,omitempty"`
+	Comment string `protobuf:"bytes,17,opt,name=comment,proto3" json:"comment,omitempty"`
+	// The client's IP address as 16 bytes (IPv4 mapped into IPv6), so a ban made on another node can name it
+	// (ADR-0036). Only nodes see it; clients get no address of others.
+	Address []byte `protobuf:"bytes,18,opt,name=address,proto3" json:"address,omitempty"`
+	// The session that made the change this update announces (moved, muted, ...); 0 when the user did it itself.
+	// Clients show it ("moved by"), so it travels with the update it belongs to.
+	Actor         uint32 `protobuf:"varint,19,opt,name=actor,proto3" json:"actor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -307,6 +313,20 @@ func (x *Session) GetComment() string {
 		return x.Comment
 	}
 	return ""
+}
+
+func (x *Session) GetAddress() []byte {
+	if x != nil {
+		return x.Address
+	}
+	return nil
+}
+
+func (x *Session) GetActor() uint32 {
+	if x != nil {
+		return x.Actor
+	}
+	return 0
 }
 
 // All sessions homed on the sending node, and its status. Sent once on every new connection, after Hello.
@@ -806,7 +826,7 @@ var File_ruumble_node_v1_live_proto protoreflect.FileDescriptor
 
 const file_ruumble_node_v1_live_proto_rawDesc = "" +
 	"\n" +
-	"\x1aruumble/node/v1/live.proto\x12\x0fruumble.node.v1\x1a ruumble/foundation/v1/live.proto\x1a\x1bruumble/node/v1/voice.proto\"\x96\x04\n" +
+	"\x1aruumble/node/v1/live.proto\x12\x0fruumble.node.v1\x1a ruumble/foundation/v1/live.proto\x1a\x1bruumble/node/v1/voice.proto\"\xc6\x04\n" +
 	"\aSession\x12\x18\n" +
 	"\asession\x18\x01 \x01(\rR\asession\x12\x14\n" +
 	"\x05claim\x18\x02 \x01(\x04R\x05claim\x12\x1b\n" +
@@ -826,7 +846,9 @@ const file_ruumble_node_v1_live_proto_rawDesc = "" +
 	"\trecording\x18\x0e \x01(\bR\trecording\x12%\n" +
 	"\x0eclient_version\x18\x0f \x01(\x04R\rclientVersion\x12%\n" +
 	"\x0eruumble_client\x18\x10 \x01(\bR\rruumbleClient\x12\x18\n" +
-	"\acomment\x18\x11 \x01(\tR\acommentB\n" +
+	"\acomment\x18\x11 \x01(\tR\acomment\x12\x18\n" +
+	"\aaddress\x18\x12 \x01(\fR\aaddress\x12\x14\n" +
+	"\x05actor\x18\x13 \x01(\rR\x05actorB\n" +
 	"\n" +
 	"\b_user_id\"z\n" +
 	"\x04Sync\x124\n" +

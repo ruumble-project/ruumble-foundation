@@ -18,6 +18,8 @@ message Command {
     RegisterUser register_user = 20;
     UpdateUser update_user = 21;
     UnregisterUser unregister_user = 22;
+    SetBans set_bans = 30;
+    AddBan add_ban = 31;
   }
 }
 
@@ -71,6 +73,30 @@ message UpdateUser {
 
 message UnregisterUser {
   uint32 user_id = 1;
+}
+
+// A ban, as Mumble's BanList carries it (ADR-0036).
+message Ban {
+  // 16 bytes, IPv4 mapped into IPv6; empty for a ban by certificate only.
+  bytes address = 1;
+  // Leading bits of address that must match, counted on the 16 bytes.
+  uint32 mask = 2;
+  string name = 3;
+  string cert_hash = 4;
+  string reason = 5;
+  int64 start_unix_ms = 6;
+  // Seconds; 0 for ever.
+  uint32 duration = 7;
+}
+
+// Replaces the whole list, as the ban dialog sends it.
+message SetBans {
+  repeated Ban bans = 1;
+}
+
+// Adds one ban, as kicking with "ban" does.
+message AddBan {
+  Ban ban = 1;
 }
 
 // What applying a command returned.

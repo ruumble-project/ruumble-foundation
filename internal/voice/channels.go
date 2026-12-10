@@ -22,6 +22,7 @@ type State interface {
 	UserByName(name string) (store.User, bool)
 	UserByID(id uint32) (store.User, bool)
 	RegisteredUsers() ([]store.User, error)
+	Bans() ([]*storev1.Ban, error)
 }
 
 // Mumble's permission bits that the node grants.
@@ -39,7 +40,7 @@ const (
 	// Everyone, in every channel.
 	permissions = permTraverse | permEnter | permSpeak | permWhisper | permTextMessage | permSelfRegister
 	// Admins listed by certificate hash, until ACLs come (ADR-0035).
-	adminPermissions = permissions | permWrite | permMove | permMakeChannel | permLinkChannel | permRegister
+	adminPermissions = permissions | permWrite | permMove | permMakeChannel | permLinkChannel | permRegister | permMuteDeafen | permKick | permBan
 )
 
 const proposeTimeout = 5 * time.Second

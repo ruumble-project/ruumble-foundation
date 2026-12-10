@@ -20,6 +20,8 @@ type Interconnect interface {
 	Gone(session uint32, claim uint64, reason nodev1.SessionGone_Reason)
 	Forward(v *nodev1.Voice)
 	Deliver(d *nodev1.Deliver)
+	// Command sends a checked change of a user to that user's home node.
+	Command(node uint32, c *nodev1.UserCommand)
 }
 
 // Audio contexts a node sets on voice it delivers.
@@ -58,6 +60,9 @@ func (r *remote) state() *mumbleproto.UserState {
 	if s.Comment != "" {
 		st.Comment = proto.String(s.Comment)
 	}
+	if s.Actor != 0 {
+		st.Actor = proto.Uint32(s.Actor)
+	}
 	return st
 }
 
@@ -84,21 +89,30 @@ func (s *Server) allocate() uint32 {
 }
 
 // announce passes u's state to the mesh. Called with s.mu held.
-func (s *Server) announce(u *user) {
+func (s *Server) announce(u *user) { s.announceBy(u, 0) }
+
+// announceBy passes u's state to the mesh with the session that changed it. Called with s.mu held.
+func (s *Server) announceBy(u *user, actor uint32) {
 	if s.cfg.Mesh == nil {
 		return
 	}
 	s.cfg.Mesh.Announce(&nodev1.Session{
-		Session:       u.session,
-		Claim:         u.claim,
-		CertHash:      u.certHash,
-		Name:          u.name,
-		ChannelId:     u.channel,
-		SelfMute:      u.mute,
-		SelfDeaf:      u.deaf,
-		ClientVersion: u.version,
-		UserId:        userID(u.userID),
-		Comment:       u.comment,
+		Session:         u.session,
+		Claim:           u.claim,
+		CertHash:        u.certHash,
+		Name:            u.name,
+		ChannelId:       u.channel,
+		SelfMute:        u.mute,
+		SelfDeaf:        u.deaf,
+		Mute:            u.smute,
+		Deaf:            u.sdeaf,
+		Suppress:        u.suppress,
+		PrioritySpeaker: u.priority,
+		ClientVersion:   u.version,
+		UserId:          userID(u.userID),
+		Address:         u.addr.To16(),
+		Actor:           actor,
+		Comment:         u.comment,
 	})
 }
 
@@ -190,12 +204,6 @@ func (s *Server) PeerStatus(node uint32, st *nodev1.NodeStatus) {
 	s.log.Info("peer status", "node", node, "state", st.State)
 }
 
-// PeerUserCommand would apply a change made elsewhere to a local user. Moving and muting others come with channels
-// and permissions; until then there is nothing a peer may send.
-func (s *Server) PeerUserCommand(node uint32, c *nodev1.UserCommand) {
-	s.log.Debug("user command ignored", "node", node, "session", c.Session)
-}
-
 // PeerDeliver hands a text from another node to the local users among its recipients. Relays of the foundation API
 // (ADR-0031) come with the service.
 func (s *Server) PeerDeliver(node uint32, d *nodev1.Deliver) {
@@ -281,21 +289,21 @@ func (s *Server) PeerVoice(node uint32, v *nodev1.Voice) {
 	case *nodev1.Voice_ChannelId:
 		heard := s.heard(r.ChannelId)
 		for _, o := range s.users {
-			if o.session != a.SenderSession && heard[o.channel] && !o.deaf {
+			if o.session != a.SenderSession && heard[o.channel] && o.hears() {
 				to = append(to, target{o, contextNormal})
 			}
 		}
 	case *nodev1.Voice_Whisper:
 		picked := map[*user]bool{}
 		for _, id := range r.Whisper.Sessions {
-			if o := s.users[id]; o != nil && !o.deaf && !picked[o] {
+			if o := s.users[id]; o != nil && o.hears() && !picked[o] {
 				picked[o] = true
 				to = append(to, target{o, contextWhisper})
 			}
 		}
 		for _, ch := range r.Whisper.ChannelIds {
 			for _, o := range s.users {
-				if o.channel == ch && !o.deaf && !picked[o] && o.session != a.SenderSession {
+				if o.channel == ch && o.hears() && !picked[o] && o.session != a.SenderSession {
 					picked[o] = true
 					to = append(to, target{o, contextShout})
 				}

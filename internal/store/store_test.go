@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"net"
 	"path/filepath"
 	"testing"
 
@@ -208,5 +209,33 @@ func TestRegisteredUsers(t *testing.T) {
 	mustApply(t, s, 6, &storev1.Command{Command: &storev1.Command_UnregisterUser{UnregisterUser: &storev1.UnregisterUser{UserId: 1}}})
 	if _, ok := s.UserByID(1); ok || len(got.UsersRemoved) != 1 {
 		t.Errorf("still registered, change %+v", got)
+	}
+}
+
+func TestBans(t *testing.T) {
+	s := open(t)
+	net10 := net.ParseIP("10.1.0.0").To16()
+	mustApply(t, s, 1, &storev1.Command{Command: &storev1.Command_SetBans{SetBans: &storev1.SetBans{Bans: []*storev1.Ban{
+		{Address: net10, Mask: 96 + 16, Reason: "the 10.1 net", StartUnixMs: 1000},
+		{CertHash: "cc", Reason: "for a minute", StartUnixMs: 1000, Duration: 60},
+	}}}})
+	if r := mustApply(t, s, 2, &storev1.Command{Command: &storev1.Command_AddBan{AddBan: &storev1.AddBan{Ban: &storev1.Ban{Reason: "nothing"}}}}); r.Error == "" {
+		t.Error("a ban without address or certificate")
+	}
+	bans, _ := s.Bans()
+	if len(bans) != 2 {
+		t.Fatalf("%d bans", len(bans))
+	}
+	if b, ok := Banned(bans, "", net.ParseIP("10.1.200.3"), 5000); !ok || b.Reason != "the 10.1 net" {
+		t.Errorf("10.1.200.3: %v %v", b, ok)
+	}
+	if _, ok := Banned(bans, "", net.ParseIP("10.2.0.1"), 5000); ok {
+		t.Error("10.2.0.1 banned")
+	}
+	if _, ok := Banned(bans, "cc", net.ParseIP("192.0.2.1"), 30000); !ok {
+		t.Error("certificate not banned within the minute")
+	}
+	if _, ok := Banned(bans, "cc", net.ParseIP("192.0.2.1"), 62000); ok {
+		t.Error("certificate still banned after the minute")
 	}
 }

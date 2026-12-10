@@ -42,8 +42,10 @@ func (n *Node) UserByCert(h string) (store.User, bool)    { return n.store.UserB
 func (n *Node) UserByName(name string) (store.User, bool) { return n.store.UserByName(name) }
 func (n *Node) UserByID(id uint32) (store.User, bool)     { return n.store.UserByID(id) }
 func (n *Node) RegisteredUsers() ([]store.User, error)    { return n.store.Users() }
+func (n *Node) Bans() ([]*storev1.Ban, error)             { return n.store.Bans() }
 
 func (l *Local) UserByCert(h string) (store.User, bool)    { return l.Store.UserByCert(h) }
 func (l *Local) UserByName(name string) (store.User, bool) { return l.Store.UserByName(name) }
 func (l *Local) UserByID(id uint32) (store.User, bool)     { return l.Store.UserByID(id) }
 func (l *Local) RegisteredUsers() ([]store.User, error)    { return l.Store.Users() }
+func (l *Local) Bans() ([]*storev1.Ban, error)             { return l.Store.Bans() }

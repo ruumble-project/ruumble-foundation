@@ -36,6 +36,12 @@ message Session {
   bool ruumble_client = 16;
   // The user's comment (HTML, at most 5000 characters). For registered users it is stored too (ADR-0036).
   string comment = 17;
+  // The client's IP address as 16 bytes (IPv4 mapped into IPv6), so a ban made on another node can name it
+  // (ADR-0036). Only nodes see it; clients get no address of others.
+  bytes address = 18;
+  // The session that made the change this update announces (moved, muted, ...); 0 when the user did it itself.
+  // Clients show it ("moved by"), so it travels with the update it belongs to.
+  uint32 actor = 19;
 }
 
 // All sessions homed on the sending node, and its status. Sent once on every new connection, after Hello.

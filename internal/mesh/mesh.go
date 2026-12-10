@@ -598,6 +598,16 @@ func (m *Mesh) Deliver(d *nodev1.Deliver) {
 	}
 }
 
+// Command sends a checked change of a user to that user's home node (ADR-0032). Lost when the link to it is down:
+// the actor sees nothing happen and can try again.
+func (m *Mesh) Command(node uint32, c *nodev1.UserCommand) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if l := m.links[node]; l != nil {
+		l.send(&nodev1.ControlFrame{Frame: &nodev1.ControlFrame_UserCommand{UserCommand: c}})
+	}
+}
+
 // SetStatus announces this node's state, serving or draining.
 func (m *Mesh) SetStatus(state nodev1.NodeState) {
 	m.mu.Lock()

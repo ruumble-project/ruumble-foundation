@@ -97,7 +97,7 @@ func (s *Store) open() error {
 		return err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + usersSchema); err != nil {
+	if _, err := db.Exec(schema + usersSchema + bansSchema); err != nil {
 		db.Close()
 		return fmt.Errorf("store %s: %w", s.path, err)
 	}
@@ -260,6 +260,10 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return updateUser(tx, c.UpdateUser)
 	case *storev1.Command_UnregisterUser:
 		return unregisterUser(tx, c.UnregisterUser)
+	case *storev1.Command_SetBans:
+		return setBans(tx, c.SetBans)
+	case *storev1.Command_AddBan:
+		return addBan(tx, c.AddBan)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)

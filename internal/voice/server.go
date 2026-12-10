@@ -160,7 +160,12 @@ type user struct {
 	channel  uint32
 	mute     bool
 	deaf     bool
-	comment  string
+	// Set by others with MuteDeafen (ADR-0036): server mute and deaf, suppressed, priority speaker.
+	smute, sdeaf, suppress, priority bool
+	comment                          string
+	addr                             net.IP
+	// kicked is the UserRemove a kicked user's departure announces, with actor and reason.
+	kicked *mumbleproto.UserRemove
 	// userID is the registered user's number, 0 when not registered (ADR-0036).
 	userID uint32
 	// replaced is set when another node took the session over; leaving then announces nothing.
@@ -170,6 +175,11 @@ type user struct {
 	done chan struct{}
 	once sync.Once
 	conn net.Conn
+}
+
+// closeSoon ends the connection after a moment, so a last message (why it was kicked) still goes out.
+func (u *user) closeSoon() {
+	time.AfterFunc(200*time.Millisecond, u.close)
 }
 
 func (u *user) close() {
@@ -216,11 +226,15 @@ func (u *user) write() {
 
 func (u *user) state() *mumbleproto.UserState {
 	st := &mumbleproto.UserState{
-		Session:   proto.Uint32(u.session),
-		Name:      proto.String(u.name),
-		ChannelId: proto.Uint32(u.channel),
-		SelfMute:  proto.Bool(u.mute),
-		SelfDeaf:  proto.Bool(u.deaf),
+		Session:         proto.Uint32(u.session),
+		Name:            proto.String(u.name),
+		ChannelId:       proto.Uint32(u.channel),
+		SelfMute:        proto.Bool(u.mute),
+		SelfDeaf:        proto.Bool(u.deaf),
+		Mute:            proto.Bool(u.smute),
+		Deaf:            proto.Bool(u.sdeaf),
+		Suppress:        proto.Bool(u.suppress),
+		PrioritySpeaker: proto.Bool(u.priority),
 	}
 	if u.userID != 0 {
 		st.UserId = proto.Uint32(u.userID)
@@ -243,6 +257,9 @@ func (s *Server) handle(ctx context.Context, conn *tls.Conn) {
 		return
 	}
 	u := &user{out: make(chan []byte, queueLen), done: make(chan struct{}), conn: conn}
+	if ta, ok := conn.RemoteAddr().(*net.TCPAddr); ok {
+		u.addr = ta.IP
+	}
 	go u.write()
 	defer u.close()
 
@@ -329,6 +346,14 @@ func (s *Server) reject(u *user, t mumbleproto.Reject_RejectType, reason string)
 // every later change after the state it starts from.
 func (s *Server) join(u *user) bool {
 	// A registered certificate connects under its registered name; a registered name is its certificate's only.
+	if b, ok := s.isBanned(u); ok {
+		reason := "You are banned from this server."
+		if b.Reason != "" {
+			reason += " " + b.Reason
+		}
+		s.reject(u, mumbleproto.Reject_None, reason)
+		return false
+	}
 	if reg, ok := s.registered(u.certHash); ok {
 		u.userID, u.name, u.comment = reg.ID, reg.Name, reg.Comment
 	} else if owner := s.nameOwner(u.name); owner != "" {
@@ -400,6 +425,14 @@ func (s *Server) join(u *user) bool {
 func (s *Server) leave(u *user) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.removeUser(u)
+}
+
+// removeUser takes u off the node and tells everyone, once. Called with s.mu held.
+func (s *Server) removeUser(u *user) {
+	if s.users[u.session] != u {
+		return
+	}
 	delete(s.users, u.session)
 	s.log.Info("user left", "session", u.session, "name", u.name)
 	s.remember(u)
@@ -408,7 +441,11 @@ func (s *Server) leave(u *user) {
 		return
 	}
 	s.seen.forget(u.session)
-	s.broadcast(&mumbleproto.UserRemove{Session: proto.Uint32(u.session)})
+	rm := &mumbleproto.UserRemove{Session: proto.Uint32(u.session)}
+	if u.kicked != nil {
+		rm = u.kicked
+	}
+	s.broadcast(rm)
 	if s.cfg.Mesh != nil {
 		s.cfg.Mesh.Gone(u.session, u.claim, nodev1.SessionGone_REASON_LEFT)
 	}
@@ -446,6 +483,16 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 		if proto.Unmarshal(body, &m) == nil {
 			s.textMessage(u, &m)
 		}
+	case wire.TypeUserRemove:
+		var rm mumbleproto.UserRemove
+		if proto.Unmarshal(body, &rm) == nil && rm.GetSession() != u.session {
+			s.kick(u, &rm)
+		}
+	case wire.TypeBanList:
+		var l mumbleproto.BanList
+		if proto.Unmarshal(body, &l) == nil {
+			s.banList(u, &l)
+		}
 	case wire.TypeUserList:
 		var l mumbleproto.UserList
 		if proto.Unmarshal(body, &l) == nil {
@@ -478,7 +525,7 @@ func (s *Server) userState(u *user, st *mumbleproto.UserState) {
 		return
 	}
 	if st.Session != nil && st.GetSession() != u.session {
-		u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_Permission.Enum(), Session: proto.Uint32(st.GetSession())})
+		s.changeOther(u, st)
 		return
 	}
 	s.mu.Lock()
@@ -561,12 +608,12 @@ func (s *Server) voice(u *user, packet []byte) {
 		return
 	}
 	s.mu.Lock()
-	mute, channel := u.mute, u.channel
+	mute, channel := !u.speaks(), u.channel
 	var to []*user
 	if !mute {
 		heard := s.heard(channel)
 		for _, o := range s.users {
-			if o != u && heard[o.channel] && !o.deaf {
+			if o != u && heard[o.channel] && o.hears() {
 				to = append(to, o)
 			}
 		}
