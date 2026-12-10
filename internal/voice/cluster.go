@@ -19,6 +19,7 @@ type Interconnect interface {
 	Announce(s *nodev1.Session)
 	Gone(session uint32, claim uint64, reason nodev1.SessionGone_Reason)
 	Forward(v *nodev1.Voice)
+	Deliver(d *nodev1.Deliver)
 }
 
 // Audio contexts a node sets on voice it delivers.
@@ -190,9 +191,16 @@ func (s *Server) PeerUserCommand(node uint32, c *nodev1.UserCommand) {
 	s.log.Debug("user command ignored", "node", node, "session", c.Session)
 }
 
-// PeerDeliver would hand text and relays to local clients; text messages are not supported yet.
+// PeerDeliver hands a text from another node to the local users among its recipients. Relays of the foundation API
+// (ADR-0031) come with the service.
 func (s *Server) PeerDeliver(node uint32, d *nodev1.Deliver) {
-	s.log.Debug("delivery ignored", "node", node, "from", d.FromSession)
+	text, ok := d.Body.(*nodev1.Deliver_Text)
+	if !ok || d.To == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.deliverLocal(d.FromSession, d.To, text.Text)
 }
 
 // PeerDown keeps node's sessions for the grace period: Ruumble Clients reappear elsewhere with their ids, plain ones

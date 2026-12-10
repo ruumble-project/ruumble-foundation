@@ -587,6 +587,17 @@ func (m *Mesh) Gone(session uint32, claim uint64, reason nodev1.SessionGone_Reas
 	}
 }
 
+// Deliver passes a text or relay on to every peer; each delivers to its own clients among the recipients.
+func (m *Mesh) Deliver(d *nodev1.Deliver) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, l := range m.links {
+		if !l.peer.Arbiter {
+			l.send(&nodev1.ControlFrame{Frame: &nodev1.ControlFrame_Deliver{Deliver: d}})
+		}
+	}
+}
+
 // SetStatus announces this node's state, serving or draining.
 func (m *Mesh) SetStatus(state nodev1.NodeState) {
 	m.mu.Lock()

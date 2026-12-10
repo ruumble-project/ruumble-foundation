@@ -419,6 +419,11 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 		if proto.Unmarshal(body, &st) == nil {
 			s.channelStateFrom(u, &st)
 		}
+	case wire.TypeTextMessage:
+		var m mumbleproto.TextMessage
+		if proto.Unmarshal(body, &m) == nil {
+			s.textMessage(u, &m)
+		}
 	case wire.TypeChannelRemove:
 		var rm mumbleproto.ChannelRemove
 		if proto.Unmarshal(body, &rm) == nil {
