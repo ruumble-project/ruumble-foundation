@@ -6,12 +6,15 @@ keeps all stored state replicated through Raft, so a node can fail or be updated
 
 What there is so far: nodes that serve Mumble clients with one channel and voice over the TCP tunnel, and the
 interconnect between them (ADR-0032): every node shows the users of the others and forwards voice to them, so two
-clients on different nodes hear each other. Raft, stored state, channels and UDP follow. The design lives in the site office,
+clients on different nodes hear each other. Stored state goes through Raft (ADR-0035): so far the channel tree, which
+Mumble clients create and change and every node shows, after a restart too. ACLs, registered users, text and UDP
+follow. The design lives in the site office,
 [`ruumble-project/ruumble-site-office`](https://github.com/ruumble-project/ruumble-site-office):
 
 - [ADR-0029](https://github.com/ruumble-project/ruumble-site-office/blob/main/docs/decisions/0029-high-availability.md): high availability, requirements and design
 - [ADR-0030](https://github.com/ruumble-project/ruumble-site-office/blob/main/docs/decisions/0030-languages-and-split.md): Go, the split between foundation and service, Protobuf as the spec
 - [ADR-0032](https://github.com/ruumble-project/ruumble-site-office/blob/main/docs/decisions/0032-node-interconnect.md): the interconnect between nodes over QUIC
+- [ADR-0035](https://github.com/ruumble-project/ruumble-site-office/blob/main/docs/decisions/0035-raft-and-store.md): Raft and the store
 - [`spec/protocol/`](https://github.com/ruumble-project/ruumble-site-office/tree/main/spec/protocol): the protocol definitions
 
 | Term | Meaning |
@@ -33,7 +36,7 @@ A cluster needs a key per node for the interconnect and a cluster file that list
 ```sh
 foundation keygen -cert fsn1.pem -key fsn1.key -name fsn1   # prints the pin
 foundation pin fsn1.pem                                     # prints it again
-foundation -cluster cluster.json -node 1 -node-cert fsn1.pem -node-key fsn1.key
+foundation -cluster cluster.json -node 1 -node-cert fsn1.pem -node-key fsn1.key -data /var/lib/ruumble -admins admins.txt
 ```
 
 ```json
@@ -44,11 +47,17 @@ foundation -cluster cluster.json -node 1 -node-cert fsn1.pem -node-key fsn1.key
 ```
 
 The interconnect listens on UDP at the port of the node's own `addr` (or `-mesh-listen`); only the nodes need to
-reach it. A node that sees no majority of the cluster (itself and the peers it is connected to) closes
-its clients' connections and takes none until it is back, so a cluster of three needs two nodes up before anyone can
-connect. A node marked `"arbiter": true` in the cluster file takes no clients and gets no voice; it only
-counts towards the majority, so two nodes that serve clients survive the loss of either. The node with the lower number dials. Node keys are trusted by their pin, not by a certificate authority,
+reach it. The node with the lower number dials. Node keys are trusted by their pin, not by a certificate authority,
 and `keygen` makes them valid for a hundred years.
+
+A node that sees no majority of the cluster (itself and the peers it is connected to) closes its clients'
+connections and takes none until it is back, so a cluster of three needs two nodes up before anyone can connect. A
+node marked `"arbiter": true` in the cluster file takes no clients and gets no voice; it only counts towards the
+majority, so two nodes that serve clients survive the loss of either.
+
+Every node, an arbiter too, keeps its state in `-data`: the store (`store.db`) and Raft's log and snapshots
+(`raft/`). Back the directory up. Until ACLs come, only the certificate hashes listed in the `-admins` file (one per
+line, as Mumble shows them) may create, change and remove channels; everyone may move between them.
 
 ## Layout
 
@@ -56,8 +65,10 @@ and `keygen` makes them valid for a hundred years.
 |---|---|
 | `cmd/foundation` | The node binary |
 | `internal/voice` | The side Mumble clients talk to: handshake, users, voice forwarding; users and voice of the other nodes |
+| `internal/store` | The state the Raft log is applied to: SQLite, one transaction per entry with its index, snapshots |
+| `internal/consensus` | Raft (hashicorp/raft) over streams of the interconnect, commands taken on any node and appended by the leader; `Local` for a node on its own |
 | `internal/mesh` | The interconnect: QUIC between nodes, pinned node keys, live state on a control stream, voice and pings as datagrams |
 | `internal/wire` | Framing of Mumble's control channel |
 | `internal/certs` | TLS certificate, or a throwaway one |
-| `proto/` | Copies of the protocol definitions from the site office's `spec/protocol/`; never edited here |
+| `proto/` | Copies of the protocol definitions from the site office's `spec/protocol/`, never edited here; and `ruumble/store/v1/`, the foundation's own log entries |
 | `gen/` | Go code generated from `proto/` by `buf generate`, committed |
