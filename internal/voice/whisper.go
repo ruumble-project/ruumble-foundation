@@ -7,7 +7,6 @@ import (
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleudp"
 	nodev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/node/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/acl"
-	"github.com/ruumble-project/ruumble-foundation/internal/wire"
 )
 
 // Whisper and shout (spec/rules/mumble-acl.md 6.4): a client registers voice targets 1 to 30 and sends audio to one
@@ -163,9 +162,9 @@ func (s *Server) deliver(a *mumbleudp.Audio, to []recipient) {
 			if err != nil {
 				return
 			}
-			f = wire.Frame(wire.TypeUDPTunnel, append([]byte{udpAudio}, body...))
+			f = append([]byte{udpAudio}, body...)
 			frames[r.ctx] = f
 		}
-		r.u.queue(f, true)
+		r.u.sendVoice(f)
 	}
 }

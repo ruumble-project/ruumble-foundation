@@ -1,9 +1,9 @@
 // Package voice is the side of a node that Mumble clients talk to: it accepts their TLS connections, runs the
 // handshake, keeps the list of users in step and forwards voice between them.
 //
-// This first cut has one channel (the root), no stored state, and voice tunnelled over TCP only; UDP with OCB2
-// follows. With an interconnect (Config.Mesh) the node shows the users of the other nodes and exchanges voice with
-// them (ADR-0032). Clients older than Mumble 1.5 are turned away (ADR-0030), so voice is always in the Protobuf format of
+// Voice goes over UDP with OCB2 (udp.go) or, when a client's UDP does not work, through the TCP tunnel. With an
+// interconnect (Config.Mesh) the node shows the users of the other nodes and exchanges voice with them (ADR-0032).
+// Clients older than Mumble 1.5 are turned away (ADR-0030), so voice is always in the Protobuf format of
 // MumbleUDP.proto.
 package voice
 
@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -34,6 +35,9 @@ import (
 
 // Version 1.6.0 in the v2 encoding (major << 48 | minor << 32 | patch << 16), which is what the node announces.
 const announced = 1<<48 | 6<<32
+
+// The same in the v1 encoding (major << 16 | minor << 8 | patch), for Version and the legacy server list ping.
+const announcedV1 = 1<<16 | 6<<8
 
 // Oldest accepted client: Mumble 1.5.0 (ADR-0030).
 const oldest = 1<<48 | 5<<32
@@ -92,6 +96,9 @@ type Server struct {
 	channels map[uint32]store.Channel
 	// tree is the channels with their ACLs and groups, for evaluating permissions (ADR-0036).
 	tree acl.Tree
+	// udp is the socket for voice over UDP and peers the sessions by their learned UDP address (udp.go).
+	udp   atomic.Pointer[net.UDPConn]
+	peers map[netip.AddrPort]*user
 	// watchers are told when the live state may have changed (live.go).
 	watchers map[chan struct{}]bool
 	// statuses set in Ruumble by certificate hash, expired ones included, and the timer for the next expiry (live.go).
@@ -121,6 +128,7 @@ func New(cfg Config) *Server {
 		users:   map[uint32]*user{},
 		remote:  map[uint32]*remote{},
 		grace:   map[uint32]*time.Timer{},
+		peers:   map[netip.AddrPort]*user{},
 		// In a cluster the node takes clients once the mesh reports a majority.
 		minority: cfg.Mesh != nil,
 	}
@@ -198,6 +206,9 @@ type user struct {
 	replaced bool
 	// lastTalk is when the user last sent voice, or joined, in Unix nanoseconds: its idle time (live.go).
 	lastTalk atomic.Int64
+	// udp is the user's crypt state and UDP address (udp.go).
+	udp udpState
+	srv *Server
 
 	out  chan []byte
 	done chan struct{}
@@ -285,7 +296,7 @@ func (s *Server) handle(ctx context.Context, conn *tls.Conn) {
 	if err := conn.HandshakeContext(ctx); err != nil {
 		return
 	}
-	u := &user{out: make(chan []byte, queueLen), done: make(chan struct{}), conn: conn}
+	u := &user{out: make(chan []byte, queueLen), done: make(chan struct{}), conn: conn, srv: s}
 	if ta, ok := conn.RemoteAddr().(*net.TCPAddr); ok {
 		u.addr = ta.IP
 	}
@@ -293,7 +304,7 @@ func (s *Server) handle(ctx context.Context, conn *tls.Conn) {
 	defer u.close()
 
 	u.send(&mumbleproto.Version{
-		VersionV1: proto.Uint32(1<<16 | 6<<8),
+		VersionV1: proto.Uint32(announcedV1),
 		VersionV2: proto.Uint64(announced),
 		Release:   proto.String("Ruumble Foundation"),
 	})
@@ -427,10 +438,9 @@ func (s *Server) join(u *user) bool {
 	u.perms = nil
 	u.suppress = s.permsLocked(u, u.channel)&permSpeak == 0
 
-	// Mumble clients send no voice at all, not even through the TCP tunnel, until they hold valid crypto state
-	// for UDP. The node does not speak UDP yet, so it hands out a key it never uses: the client's UDP pings go
-	// unanswered and it talks through the tunnel.
-	u.send(cryptSetup())
+	// Mumble clients send no voice at all, not even through the TCP tunnel, until they hold a key for UDP
+	// (spec/rules/mumble-udp.md, 5.2).
+	u.send(u.newCrypt())
 	u.send(&mumbleproto.CodecVersion{Alpha: proto.Int32(-2147483637), Beta: proto.Int32(0), PreferAlpha: proto.Bool(true), Opus: proto.Bool(true)})
 	s.sendChannels(u)
 	for _, c := range s.orderedChannels() {
@@ -477,6 +487,7 @@ func (s *Server) removeUser(u *user) {
 		return
 	}
 	delete(s.users, u.session)
+	s.forgetUDP(u)
 	s.log.Info("user left", "session", u.session, "name", u.name)
 	s.remember(u)
 	if u.replaced {
@@ -499,9 +510,14 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 	case wire.TypePing:
 		var p mumbleproto.Ping
 		if proto.Unmarshal(body, &p) == nil {
-			u.send(&mumbleproto.Ping{Timestamp: proto.Uint64(p.GetTimestamp())})
+			u.clientPing(&p)
+			u.send(u.pingReply(&p))
 		}
 	case wire.TypeUDPTunnel:
+		if len(body) < 2 || len(body) > maxDatagram {
+			return
+		}
+		u.tunnelled()
 		s.voice(u, body)
 	case wire.TypeUserState:
 		var st mumbleproto.UserState
@@ -509,8 +525,10 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 			s.userState(u, &st)
 		}
 	case wire.TypeCryptSetup:
-		// A client asks for a resync of the UDP nonces; answer with fresh ones, as the key is not used anyway.
-		u.send(&mumbleproto.CryptSetup{ServerNonce: random(16)})
+		var m mumbleproto.CryptSetup
+		if proto.Unmarshal(body, &m) == nil {
+			u.cryptSetup(&m)
+		}
 	case wire.TypePermissionQuery:
 		var q mumbleproto.PermissionQuery
 		if proto.Unmarshal(body, &q) == nil {
@@ -678,10 +696,10 @@ func (s *Server) voice(u *user, packet []byte) {
 	if err != nil {
 		return
 	}
-	frame := wire.Frame(wire.TypeUDPTunnel, append([]byte{udpAudio}, body...))
+	out := append([]byte{udpAudio}, body...)
 
 	if target == targetLoopback {
-		u.queue(frame, true)
+		u.sendVoice(out)
 		return
 	}
 	s.mu.Lock()
@@ -701,14 +719,14 @@ func (s *Server) voice(u *user, packet []byte) {
 		return
 	}
 	for _, o := range to {
-		o.queue(frame, true)
+		o.sendVoice(out)
 	}
 	if len(listeners) > 0 {
 		a.Header = &mumbleudp.Audio_Context{Context: contextListen}
 		if body, err := proto.Marshal(&a); err == nil {
-			lf := wire.Frame(wire.TypeUDPTunnel, append([]byte{udpAudio}, body...))
+			lp := append([]byte{udpAudio}, body...)
 			for _, o := range listeners {
-				o.queue(lf, true)
+				o.sendVoice(lp)
 			}
 		}
 	}
@@ -720,11 +738,6 @@ func (s *Server) voice(u *user, packet []byte) {
 		}
 		s.cfg.Mesh.Forward(&nodev1.Voice{Audio: fwd, Route: &nodev1.Voice_ChannelId{ChannelId: channel}})
 	}
-}
-
-// cryptSetup is a key and nonces for OCB2-AES128 over UDP, made fresh for every connection.
-func cryptSetup() *mumbleproto.CryptSetup {
-	return &mumbleproto.CryptSetup{Key: random(16), ClientNonce: random(16), ServerNonce: random(16)}
 }
 
 func random(n int) []byte {

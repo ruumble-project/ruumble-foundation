@@ -219,6 +219,19 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	// Voice over UDP on the same address and port (spec/rules/mumble-udp.md, 2.1).
+	ta := ln.Addr().(*net.TCPAddr)
+	pc, err := net.ListenUDP("udp", &net.UDPAddr{IP: ta.IP, Port: ta.Port})
+	if err != nil {
+		ln.Close()
+		return err
+	}
+	go func() {
+		if err := srv.ServeUDP(ctx, pc); err != nil {
+			log.Error("UDP", "err", err)
+			stop()
+		}
+	}()
 	log.Info("node listening", "addr", ln.Addr().String(), "node", cfg.Node)
 	if err := srv.Serve(ctx, ln); err != nil {
 		return err
