@@ -9,7 +9,9 @@ interconnect between them (ADR-0032): every node shows the users of the others a
 clients on different nodes hear each other. Stored state goes through Raft (ADR-0035): the channel tree, ACLs and groups,
 registered users and bans, all managed with Mumble's own dialogs. Permissions follow Mumble's rules as
 `spec/rules/mumble-acl.md` in the site office documents them (ADR-0036). Text messages, moving, muting and kicking
-others, listening, whisper and shout, temporary channels and user limits work across nodes. UDP follows. The design lives in the site office,
+others, listening, whisper and shout, temporary channels and user limits work across nodes. Voice goes over UDP with
+OCB2-AES128 on the client port, written from `spec/rules/mumble-udp.md` in the site office, and through the TCP tunnel
+for clients whose UDP is blocked. The design lives in the site office,
 [`ruumble-project/ruumble-site-office`](https://github.com/ruumble-project/ruumble-site-office):
 
 - [ADR-0029](https://github.com/ruumble-project/ruumble-site-office/blob/main/docs/decisions/0029-high-availability.md): high availability, requirements and design
