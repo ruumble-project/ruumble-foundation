@@ -1,0 +1,67 @@
+// Statuses (ADR-0018 in the server), owned by the foundation since ADR-0031 and ADR-0038. Derived from
+// server/bridge/src/status.ts: a short free text a person sets in Ruumble, kept by certificate hash, shown at their
+// avatar while their plugin is connected. Any paired person may set their own; the service names them as the actor.
+//
+// Limits, the same as the server's STATUS_LIMITS: at most 80 characters (Unicode code points) after the text is made
+// one line with single spaces, an expiry of 1 to 10080 minutes or none, the last 5 texts kept for quick choice. A
+// person's entry without a status is forgotten 90 days after it last changed.
+syntax = "proto3";
+
+package ruumble.foundation.v1;
+
+import "ruumble/foundation/v1/common.proto";
+
+service StatusService {
+  // Read, served by the local node: the actor's status and recent texts.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  // Command, applied through Raft: set the actor's status; the text goes to the front of the recent ones.
+  rpc SetStatus(SetStatusRequest) returns (SetStatusResponse);
+  // Command, applied through Raft: clear the actor's status; the recent texts stay.
+  rpc ClearStatus(ClearStatusRequest) returns (ClearStatusResponse);
+}
+
+message UserStatus {
+  // One line, 1 to 80 characters.
+  string text = 1;
+  // When it expires, in milliseconds since the epoch; unset: it stays until cleared.
+  optional int64 until_unix_ms = 2;
+}
+
+// What the person sees in their status dialog.
+message StatusView {
+  // Unset when the person has no status, or it has expired.
+  UserStatus current = 1;
+  // Newest first, without duplicates, at most 5.
+  repeated string recent = 2;
+}
+
+message GetStatusRequest {
+  Actor actor = 1;
+}
+
+message GetStatusResponse {
+  Position position = 1;
+  StatusView view = 2;
+}
+
+message SetStatusRequest {
+  Actor actor = 1;
+  // Made one line with single spaces and cut to 80 characters; empty after that is invalid_argument.
+  string text = 2;
+  // 1 to 10080; unset: no expiry. The time runs from when the node took the request.
+  optional uint32 minutes = 3;
+}
+
+message SetStatusResponse {
+  Position position = 1;
+  StatusView view = 2;
+}
+
+message ClearStatusRequest {
+  Actor actor = 1;
+}
+
+message ClearStatusResponse {
+  Position position = 1;
+  StatusView view = 2;
+}

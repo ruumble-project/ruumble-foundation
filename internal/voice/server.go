@@ -94,6 +94,9 @@ type Server struct {
 	tree acl.Tree
 	// watchers are told when the live state may have changed (live.go).
 	watchers map[chan struct{}]bool
+	// statuses set in Ruumble by certificate hash, expired ones included, and the timer for the next expiry (live.go).
+	statuses    map[string]store.Status
+	statusTimer *time.Timer
 }
 
 // New makes a server; Serve starts it.
@@ -122,6 +125,7 @@ func New(cfg Config) *Server {
 		minority: cfg.Mesh != nil,
 	}
 	s.loadChannels()
+	s.loadStatuses()
 	return s
 }
 

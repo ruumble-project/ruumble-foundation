@@ -22,6 +22,9 @@ message Command {
     AddBan add_ban = 31;
     SetACL set_acl = 40;
     ImportMurmur import_murmur = 50;
+    SetStatus set_status = 60;
+    ClearStatus clear_status = 61;
+    PruneStatuses prune_statuses = 62;
   }
 }
 
@@ -177,4 +180,21 @@ message Result {
   uint32 channel_id = 2;
   // A user the command registered.
   uint32 user_id = 3;
+  // Entries a housekeeping command removed.
+  uint32 removed = 4;
 }
+
+// Sets the actor's status (ADR-0018 in the server). The text is already one line with single spaces; the node that
+// took the request made it so. The expiry runs from proposed_at_unix_ms.
+message SetStatus {
+  string text = 1;
+  // Unset: no expiry.
+  optional uint32 minutes = 2;
+}
+
+// Clears the actor's status; the recent texts stay.
+message ClearStatus {}
+
+// Forgets people without a status (none, or expired) whose entry has not changed for 90 days before
+// proposed_at_unix_ms. Proposed by the leader every hour.
+message PruneStatuses {}

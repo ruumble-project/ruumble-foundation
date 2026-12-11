@@ -74,7 +74,9 @@ buf curl --http2-prior-knowledge --unix-socket /run/ruumble/foundation.sock --sc
 
 The socket is readable and writable for the owner and the group only: whoever can connect may act for anyone. So
 far it serves `LiveService.Watch`, the service's shared stream of the live state: a snapshot with every channel and
-everyone on every node with their permissions, and a new one after every change (ADR-0038).
+everyone on every node with their permissions and statuses, and a new one after every change (ADR-0038); and
+`StatusService` (get, set, clear a person's status; the commands go through Raft, the leader forgets people without a
+status after 90 days).
 
 ## Taking over a Murmur server
 

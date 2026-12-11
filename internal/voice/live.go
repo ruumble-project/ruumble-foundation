@@ -45,6 +45,17 @@ func (s *Server) Live() *foundationv1.Snapshot {
 		snap.Channels = append(snap.Channels, ch)
 	}
 	now := time.Now()
+	status := func(certHash string) *foundationv1.UserStatus {
+		st, ok := s.statuses[certHash]
+		if !ok || certHash == "" || !st.LiveAt(now.UnixMilli()) {
+			return nil
+		}
+		out := &foundationv1.UserStatus{Text: st.Text}
+		if st.UntilMs != 0 {
+			out.UntilUnixMs = proto.Int64(st.UntilMs)
+		}
+		return out
+	}
 	for _, u := range s.users {
 		lu := &foundationv1.User{
 			Session:             u.session,
@@ -62,6 +73,7 @@ func (s *Server) Live() *foundationv1.Snapshot {
 			IdleMinutes:         uint32(now.Sub(time.Unix(0, u.lastTalk.Load())) / time.Minute),
 			Node:                s.cfg.Node,
 			Permissions:         s.livePerms(u.session, ids),
+			Status:              status(u.certHash),
 		}
 		if u.userID != 0 {
 			lu.UserId = proto.Uint32(u.userID)
@@ -87,12 +99,53 @@ func (s *Server) Live() *foundationv1.Snapshot {
 			Address:             append([]byte{}, rs.Address...),
 			Node:                r.node,
 			Permissions:         s.livePerms(rs.Session, ids),
+			Status:              status(rs.CertHash),
 		}
 		sort.Slice(lu.ListeningChannelIds, func(i, j int) bool { return lu.ListeningChannelIds[i] < lu.ListeningChannelIds[j] })
 		snap.Users = append(snap.Users, lu)
 	}
 	sort.Slice(snap.Users, func(i, j int) bool { return snap.Users[i].Session < snap.Users[j].Session })
 	return snap
+}
+
+// loadStatuses reads the statuses from the store and wakes the watchers again when the next one expires, so the
+// snapshot loses it at once. Called with s.mu held, or before the server runs.
+func (s *Server) loadStatuses() {
+	if s.cfg.State == nil {
+		return
+	}
+	st, err := s.cfg.State.Statuses()
+	if err != nil {
+		s.log.Error("reading statuses", "err", err)
+		return
+	}
+	s.statuses = st
+	s.liveChanged()
+	s.scheduleStatusExpiry()
+}
+
+// scheduleStatusExpiry sets the timer for the next status to expire. Called with s.mu held.
+func (s *Server) scheduleStatusExpiry() {
+	if s.statusTimer != nil {
+		s.statusTimer.Stop()
+		s.statusTimer = nil
+	}
+	now := time.Now().UnixMilli()
+	var next int64
+	for _, st := range s.statuses {
+		if st.UntilMs > now && (next == 0 || st.UntilMs < next) {
+			next = st.UntilMs
+		}
+	}
+	if next == 0 {
+		return
+	}
+	s.statusTimer = time.AfterFunc(time.Duration(next-now)*time.Millisecond+10*time.Millisecond, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.liveChanged()
+		s.scheduleStatusExpiry()
+	})
 }
 
 // livePerms is what the service needs of a session's permissions over the given channels. Called with s.mu held.

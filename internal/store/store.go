@@ -58,6 +58,8 @@ type Change struct {
 	UsersRemoved []uint32
 	// ACL says permissions may have changed: ACLs or groups were set, or a channel was created with its creator's.
 	ACL bool
+	// Statuses says a status was set or cleared.
+	Statuses bool
 }
 
 // Store is one node's store.
@@ -104,7 +106,7 @@ func (s *Store) open() error {
 		return err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema); err != nil {
+	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema + statusesSchema); err != nil {
 		db.Close()
 		return fmt.Errorf("store %s: %w", s.path, err)
 	}
@@ -252,7 +254,7 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 	s.mu.Unlock()
 	// The node hears of the change before anyone waiting for this entry goes on, so a command's caller finds its
 	// effect already in place.
-	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Reset) {
+	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Statuses || change.Reset) {
 		watch(change)
 	}
 	s.mu.Lock()
@@ -283,6 +285,12 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return setACL(tx, c.SetAcl)
 	case *storev1.Command_ImportMurmur:
 		return importMurmur(tx, c.ImportMurmur)
+	case *storev1.Command_SetStatus:
+		return setStatus(tx, cmd, c.SetStatus)
+	case *storev1.Command_ClearStatus:
+		return clearStatus(tx, cmd)
+	case *storev1.Command_PruneStatuses:
+		return pruneStatuses(tx, cmd)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)

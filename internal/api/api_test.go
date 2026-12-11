@@ -63,10 +63,16 @@ func (f *fakeLive) change(edit func(*foundationv1.Snapshot)) {
 // service uses it.
 func serve(t *testing.T, live Live) foundationv1connect.LiveServiceClient {
 	t.Helper()
+	return foundationv1connect.NewLiveServiceClient(dial(t, Config{Live: live, Term: func() uint64 { return 7 }, Applied: func() uint64 { return 42 }, Version: "test"}), "http://foundation")
+}
+
+// dial starts the API with cfg on a socket in a temporary directory and returns an HTTP/2 client for it.
+func dial(t *testing.T, cfg Config) *http.Client {
+	t.Helper()
 	sock := filepath.Join(t.TempDir(), "foundation.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	srv := New(Config{Live: live, Term: func() uint64 { return 7 }, Applied: func() uint64 { return 42 }, Version: "test"})
+	srv := New(cfg)
 	go srv.ServeSocket(ctx, sock)
 	protocols := new(http.Protocols)
 	protocols.SetUnencryptedHTTP2(true)
@@ -83,7 +89,7 @@ func serve(t *testing.T, live Live) foundationv1connect.LiveServiceClient {
 			}
 		},
 	}}
-	return foundationv1connect.NewLiveServiceClient(hc, "http://foundation")
+	return hc
 }
 
 func TestWatchSendsSnapshotThenChanges(t *testing.T) {

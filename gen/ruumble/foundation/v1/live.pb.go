@@ -457,8 +457,11 @@ type User struct {
 	// Whole minutes since the person last talked (or connected); 0 for people on other nodes, which do not report it.
 	IdleMinutes uint32 `protobuf:"varint,15,opt,name=idle_minutes,json=idleMinutes,proto3" json:"idle_minutes,omitempty"`
 	// Number of the node the person is connected to.
-	Node          uint32       `protobuf:"varint,16,opt,name=node,proto3" json:"node,omitempty"`
-	Permissions   *Permissions `protobuf:"bytes,17,opt,name=permissions,proto3" json:"permissions,omitempty"`
+	Node        uint32       `protobuf:"varint,16,opt,name=node,proto3" json:"node,omitempty"`
+	Permissions *Permissions `protobuf:"bytes,17,opt,name=permissions,proto3" json:"permissions,omitempty"`
+	// The status of the person with this certificate (StatusService), unset when none or expired. The node sends a new
+	// snapshot when a status expires.
+	Status        *UserStatus `protobuf:"bytes,18,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -608,6 +611,13 @@ func (x *User) GetNode() uint32 {
 func (x *User) GetPermissions() *Permissions {
 	if x != nil {
 		return x.Permissions
+	}
+	return nil
+}
+
+func (x *User) GetStatus() *UserStatus {
+	if x != nil {
+		return x.Status
 	}
 	return nil
 }
@@ -1162,7 +1172,7 @@ var File_ruumble_foundation_v1_live_proto protoreflect.FileDescriptor
 
 const file_ruumble_foundation_v1_live_proto_rawDesc = "" +
 	"\n" +
-	" ruumble/foundation/v1/live.proto\x12\x15ruumble.foundation.v1\x1a\"ruumble/foundation/v1/common.proto\x1a%ruumble/foundation/v1/taskboard.proto\"B\n" +
+	" ruumble/foundation/v1/live.proto\x12\x15ruumble.foundation.v1\x1a\"ruumble/foundation/v1/common.proto\x1a\"ruumble/foundation/v1/status.proto\x1a%ruumble/foundation/v1/taskboard.proto\"B\n" +
 	"\fWatchRequest\x122\n" +
 	"\x05actor\x18\x01 \x01(\v2\x1c.ruumble.foundation.v1.ActorR\x05actor\"\xf6\x03\n" +
 	"\rWatchResponse\x12;\n" +
@@ -1191,7 +1201,7 @@ const file_ruumble_foundation_v1_live_proto_rawDesc = "" +
 	"\x05links\x18\x05 \x03(\rR\x05links\x12\x1c\n" +
 	"\ttemporary\x18\x06 \x01(\bR\ttemporary\x12 \n" +
 	"\vdescription\x18\a \x01(\tR\vdescriptionB\t\n" +
-	"\a_parent\"\xac\x04\n" +
+	"\a_parent\"\xe7\x04\n" +
 	"\x04User\x12\x18\n" +
 	"\asession\x18\x01 \x01(\rR\asession\x12\x1b\n" +
 	"\tcert_hash\x18\x02 \x01(\tR\bcertHash\x12\x1c\n" +
@@ -1211,7 +1221,8 @@ const file_ruumble_foundation_v1_live_proto_rawDesc = "" +
 	"\aaddress\x18\x0e \x01(\fR\aaddress\x12!\n" +
 	"\fidle_minutes\x18\x0f \x01(\rR\vidleMinutes\x12\x12\n" +
 	"\x04node\x18\x10 \x01(\rR\x04node\x12D\n" +
-	"\vpermissions\x18\x11 \x01(\v2\".ruumble.foundation.v1.PermissionsR\vpermissionsB\n" +
+	"\vpermissions\x18\x11 \x01(\v2\".ruumble.foundation.v1.PermissionsR\vpermissions\x129\n" +
+	"\x06status\x18\x12 \x01(\v2!.ruumble.foundation.v1.UserStatusR\x06statusB\n" +
 	"\n" +
 	"\b_user_id\"\x99\x01\n" +
 	"\vPermissions\x12!\n" +
@@ -1285,6 +1296,7 @@ var file_ruumble_foundation_v1_live_proto_goTypes = []any{
 	(*Actor)(nil),            // 15: ruumble.foundation.v1.Actor
 	(*Position)(nil),         // 16: ruumble.foundation.v1.Position
 	(*TaskEvent)(nil),        // 17: ruumble.foundation.v1.TaskEvent
+	(*UserStatus)(nil),       // 18: ruumble.foundation.v1.UserStatus
 }
 var file_ruumble_foundation_v1_live_proto_depIdxs = []int32{
 	15, // 0: ruumble.foundation.v1.WatchRequest.actor:type_name -> ruumble.foundation.v1.Actor
@@ -1299,20 +1311,21 @@ var file_ruumble_foundation_v1_live_proto_depIdxs = []int32{
 	4,  // 9: ruumble.foundation.v1.Snapshot.channels:type_name -> ruumble.foundation.v1.Channel
 	5,  // 10: ruumble.foundation.v1.Snapshot.users:type_name -> ruumble.foundation.v1.User
 	6,  // 11: ruumble.foundation.v1.User.permissions:type_name -> ruumble.foundation.v1.Permissions
-	11, // 12: ruumble.foundation.v1.Delivery.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
-	12, // 13: ruumble.foundation.v1.Delivery.nudge:type_name -> ruumble.foundation.v1.Nudge
-	15, // 14: ruumble.foundation.v1.RelayRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	11, // 15: ruumble.foundation.v1.RelayRequest.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
-	12, // 16: ruumble.foundation.v1.RelayRequest.nudge:type_name -> ruumble.foundation.v1.Nudge
-	0,  // 17: ruumble.foundation.v1.LiveService.Watch:input_type -> ruumble.foundation.v1.WatchRequest
-	13, // 18: ruumble.foundation.v1.LiveService.Relay:input_type -> ruumble.foundation.v1.RelayRequest
-	1,  // 19: ruumble.foundation.v1.LiveService.Watch:output_type -> ruumble.foundation.v1.WatchResponse
-	14, // 20: ruumble.foundation.v1.LiveService.Relay:output_type -> ruumble.foundation.v1.RelayResponse
-	19, // [19:21] is the sub-list for method output_type
-	17, // [17:19] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	18, // 12: ruumble.foundation.v1.User.status:type_name -> ruumble.foundation.v1.UserStatus
+	11, // 13: ruumble.foundation.v1.Delivery.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
+	12, // 14: ruumble.foundation.v1.Delivery.nudge:type_name -> ruumble.foundation.v1.Nudge
+	15, // 15: ruumble.foundation.v1.RelayRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	11, // 16: ruumble.foundation.v1.RelayRequest.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
+	12, // 17: ruumble.foundation.v1.RelayRequest.nudge:type_name -> ruumble.foundation.v1.Nudge
+	0,  // 18: ruumble.foundation.v1.LiveService.Watch:input_type -> ruumble.foundation.v1.WatchRequest
+	13, // 19: ruumble.foundation.v1.LiveService.Relay:input_type -> ruumble.foundation.v1.RelayRequest
+	1,  // 20: ruumble.foundation.v1.LiveService.Watch:output_type -> ruumble.foundation.v1.WatchResponse
+	14, // 21: ruumble.foundation.v1.LiveService.Relay:output_type -> ruumble.foundation.v1.RelayResponse
+	20, // [20:22] is the sub-list for method output_type
+	18, // [18:20] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_foundation_v1_live_proto_init() }
@@ -1321,6 +1334,7 @@ func file_ruumble_foundation_v1_live_proto_init() {
 		return
 	}
 	file_ruumble_foundation_v1_common_proto_init()
+	file_ruumble_foundation_v1_status_proto_init()
 	file_ruumble_foundation_v1_taskboard_proto_init()
 	file_ruumble_foundation_v1_live_proto_msgTypes[1].OneofWrappers = []any{
 		(*WatchResponse_Snapshot)(nil),

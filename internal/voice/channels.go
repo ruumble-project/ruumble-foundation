@@ -26,6 +26,8 @@ type State interface {
 	Bans() ([]*storev1.Ban, error)
 	// Tree is the channels with their ACLs and groups (ADR-0036).
 	Tree() (acl.Tree, error)
+	// Statuses set in Ruumble, by certificate hash, expired ones included (ADR-0038).
+	Statuses() (map[string]store.Status, error)
 }
 
 // Mumble's permission bits, as spec/rules/mumble-acl.md Section 2 lists them.
@@ -166,6 +168,9 @@ func (s *Server) StoreChanged(ch store.Change) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.usersChanged(ch)
+	if ch.Statuses || ch.Reset {
+		s.loadStatuses()
+	}
 	if !ch.Reset {
 		// Permissions follow every change: ACLs, groups, channels, registrations (Section 14). After a change to
 		// ACLs every client learns again which channels it may enter (7.2, step 9).

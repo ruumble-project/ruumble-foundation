@@ -5,6 +5,7 @@ syntax = "proto3";
 package ruumble.foundation.v1;
 
 import "ruumble/foundation/v1/common.proto";
+import "ruumble/foundation/v1/status.proto";
 import "ruumble/foundation/v1/taskboard.proto";
 
 service LiveService {
@@ -83,6 +84,9 @@ message User {
   // Number of the node the person is connected to.
   uint32 node = 16;
   Permissions permissions = 17;
+  // The status of the person with this certificate (StatusService), unset when none or expired. The node sends a new
+  // snapshot when a status expires.
+  UserStatus status = 18;
 }
 
 // What the hub needs to build this person's view (ADR-0038).

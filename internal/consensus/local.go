@@ -52,3 +52,9 @@ func (l *Local) UserByID(id uint32) (store.User, bool)     { return l.Store.User
 func (l *Local) RegisteredUsers() ([]store.User, error)    { return l.Store.Users() }
 func (l *Local) Bans() ([]*storev1.Ban, error)             { return l.Store.Bans() }
 func (l *Local) Tree() (acl.Tree, error)                   { return l.Store.Tree() }
+
+// Statuses and StatusOf read the statuses from the store (ADR-0038).
+func (l *Local) Statuses() (map[string]store.Status, error)   { return l.Store.Statuses() }
+func (l *Local) StatusOf(h string) (store.StatusEntry, error) { return l.Store.StatusOf(h) }
+func (n *Node) Statuses() (map[string]store.Status, error)    { return n.store.Statuses() }
+func (n *Node) StatusOf(h string) (store.StatusEntry, error)  { return n.store.StatusOf(h) }

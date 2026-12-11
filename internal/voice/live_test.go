@@ -1,6 +1,7 @@
 package voice
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
 	foundationv1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1"
+	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/acl"
 )
 
@@ -80,5 +82,38 @@ func TestLiveStateOfOtherNodes(t *testing.T) {
 	snap := liveUntil(t, nodes[0].srv, func(snap *foundationv1.Snapshot) bool { return liveUser(snap, sb) != nil })
 	if bob := liveUser(snap, sb); bob.Node != 2 || bob.Name != "bob" || bob.Permissions == nil {
 		t.Errorf("bob from node 2: %v", bob)
+	}
+}
+
+func TestLiveStatusAndItsExpiry(t *testing.T) {
+	s, addr := start(t)
+	_, sa := join(t, addr, "admin", adminCert(t))
+	_, sb := join(t, addr, "bob")
+	// Set a minute before less 300 ms: it expires 300 ms from now, and the snapshot follows without being asked.
+	cmd := &storev1.Command{
+		ProposedAtUnixMs: time.Now().Add(-time.Minute + 300*time.Millisecond).UnixMilli(),
+		Actor:            &storev1.Actor{CertHash: adminHash(t)},
+		Command:          &storev1.Command_SetStatus{SetStatus: &storev1.SetStatus{Text: "Lunch", Minutes: proto.Uint32(1)}},
+	}
+	if res, err := s.cfg.State.Propose(context.Background(), cmd); err != nil || res.Error != "" {
+		t.Fatal(res, err)
+	}
+	snap := liveUntil(t, s, func(snap *foundationv1.Snapshot) bool { return liveUser(snap, sa).GetStatus() != nil })
+	if st := liveUser(snap, sa).Status; st.Text != "Lunch" || st.GetUntilUnixMs() != cmd.ProposedAtUnixMs+60_000 {
+		t.Errorf("status %v", st)
+	}
+	if liveUser(snap, sb).Status != nil {
+		t.Errorf("bob has no status, got %v", liveUser(snap, sb).Status)
+	}
+	start := time.Now()
+	changes, stop := s.LiveChanges()
+	defer stop()
+	select {
+	case <-changes:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no change signal when the status expired")
+	}
+	if liveUser(s.Live(), sa).Status != nil || time.Since(start) > time.Second {
+		t.Errorf("after expiry %v, %v", liveUser(s.Live(), sa).Status, time.Since(start))
 	}
 }

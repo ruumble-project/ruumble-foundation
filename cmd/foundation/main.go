@@ -166,6 +166,7 @@ func serve() error {
 	}
 	srv := voice.New(cfg)
 	st.Watch(srv.StoreChanged)
+	go housekeeping(ctx, cfg.State, func() bool { return raftNode == nil || raftNode.IsLeader() }, log)
 	if *importPath != "" {
 		go importMurmur(ctx, *importPath, cfg.State, log)
 	}
@@ -201,7 +202,7 @@ func serve() error {
 		return nil
 	}
 	if *apiSocket != "" {
-		acfg := api.Config{Live: srv, Applied: st.Applied, Version: build(), Log: log}
+		acfg := api.Config{Live: srv, State: cfg.State.(api.State), Applied: st.Applied, Version: build(), Log: log}
 		if raftNode != nil {
 			acfg.Term = raftNode.Term
 		}
@@ -406,5 +407,29 @@ func importMurmur(ctx context.Context, path string, state voice.State, log *slog
 			log.Info("import done", "channels", rep.Channels, "users", rep.Users, "groups", rep.Groups, "acl", rep.ACL, "bans", rep.Bans)
 		}
 		return
+	}
+}
+
+// housekeeping has the stored state forget what it keeps only for a while: every hour, on the node that leads (or a
+// node alone), people without a status whose entry has not changed for 90 days (ADR-0038).
+func housekeeping(ctx context.Context, state voice.State, leads func() bool, log *slog.Logger) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if !leads() {
+			continue
+		}
+		res, err := state.Propose(ctx, &storev1.Command{Command: &storev1.Command_PruneStatuses{PruneStatuses: &storev1.PruneStatuses{}}})
+		switch {
+		case err != nil:
+			log.Warn("pruning statuses", "err", err)
+		case res.GetRemoved() > 0:
+			log.Info("statuses forgotten", "people", res.GetRemoved())
+		}
 	}
 }
