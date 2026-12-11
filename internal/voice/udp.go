@@ -252,7 +252,7 @@ func (s *Server) serverListPing(b []byte, to netip.AddrPort) bool {
 		binary.BigEndian.PutUint32(out, announcedV1)
 		copy(out[4:12], b[4:12])
 		binary.BigEndian.PutUint32(out[12:], users)
-		binary.BigEndian.PutUint32(out[16:], 0)
+		binary.BigEndian.PutUint32(out[16:], s.cfg.MaxUsers)
 		binary.BigEndian.PutUint32(out[20:], s.cfg.MaxBandwidth)
 		s.sendUDP(out, to)
 		return true
@@ -262,7 +262,7 @@ func (s *Server) serverListPing(b []byte, to netip.AddrPort) bool {
 			return false
 		}
 		body, err := proto.Marshal(&mumbleudp.Ping{
-			Timestamp: p.Timestamp, ServerVersionV2: announced, UserCount: users, MaxBandwidthPerUser: s.cfg.MaxBandwidth,
+			Timestamp: p.Timestamp, ServerVersionV2: announced, UserCount: users, MaxUserCount: s.cfg.MaxUsers, MaxBandwidthPerUser: s.cfg.MaxBandwidth,
 		})
 		if err != nil {
 			return false

@@ -282,3 +282,26 @@ func parseTime(s string) int64 {
 	}
 	return 0
 }
+
+// TLS returns the certificate and private key the first virtual server of a Murmur database presents to clients,
+// in PEM as Murmur keeps them (table config, keys "certificate" and "key"). Clients have accepted this certificate,
+// so a node that takes Murmur's place presents the same one. Opens the file read-only.
+func TLS(path string) (cert, key []byte, err error) {
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		return nil, nil, err
+	}
+	defer db.Close()
+	var srv int64
+	if err := db.QueryRow(`SELECT min(server_id) FROM servers`).Scan(&srv); err != nil {
+		return nil, nil, err
+	}
+	var c, k string
+	if err := db.QueryRow(`SELECT value FROM config WHERE server_id = ? AND key = 'certificate'`, srv).Scan(&c); err != nil {
+		return nil, nil, fmt.Errorf("%s: no certificate of server %d: %w", path, srv, err)
+	}
+	if err := db.QueryRow(`SELECT value FROM config WHERE server_id = ? AND key = 'key'`, srv).Scan(&k); err != nil {
+		return nil, nil, fmt.Errorf("%s: no key of server %d: %w", path, srv, err)
+	}
+	return []byte(c), []byte(k), nil
+}

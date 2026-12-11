@@ -25,33 +25,56 @@ import (
 
 func start(t *testing.T) (*Server, string) {
 	t.Helper()
+	return startWith(t, nil)
+}
+
+// listenPair listens on TCP and UDP on the same free port, as a node does; a port free for TCP may be taken on UDP,
+// so it tries again.
+func listenPair(t *testing.T) (net.Listener, *net.UDPConn) {
+	t.Helper()
+	for i := 0; ; i++ {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		pc, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: ln.Addr().(*net.TCPAddr).Port})
+		if err == nil {
+			return ln, pc
+		}
+		ln.Close()
+		if i == 20 {
+			t.Fatal(err)
+		}
+	}
+}
+
+// startWith starts a node on its own; edit changes its configuration first.
+func startWith(t *testing.T, edit func(*Config)) (*Server, string) {
+	t.Helper()
 	cert, err := certs.SelfSigned("test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	ln, pc := listenPair(t)
 	st, err := store.Open(filepath.Join(t.TempDir(), "store.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	s := New(Config{
+	cfg := Config{
 		TLS:    &tls.Config{Certificates: []tls.Certificate{cert}, ClientAuth: tls.RequestClientCert},
 		Log:    slog.New(slog.NewTextHandler(io.Discard, nil)),
 		State:  &consensus.Local{Store: st},
 		Admins: map[string]bool{adminHash(t): true},
-	})
+	}
+	if edit != nil {
+		edit(&cfg)
+	}
+	s := New(cfg)
 	st.Watch(s.StoreChanged)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go s.Serve(ctx, ln)
-	pc, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: ln.Addr().(*net.TCPAddr).Port})
-	if err != nil {
-		t.Fatal(err)
-	}
 	go s.ServeUDP(ctx, pc)
 	return s, ln.Addr().String()
 }

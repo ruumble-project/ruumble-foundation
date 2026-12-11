@@ -78,6 +78,13 @@ type Config struct {
 	State State
 	// Admins are certificate hashes that may change channels until ACLs come (ADR-0035).
 	Admins map[string]bool
+	// Name is shown as the root channel's name, as Murmur's registerName; empty: the stored name.
+	Name string
+	// DefaultChannel is where people arrive who have no last channel they may enter (Murmur's defaultchannel);
+	// the root when it is 0 or not there.
+	DefaultChannel uint32
+	// MaxUsers is the most people connected to the cluster at once (Murmur's users); 0: no limit.
+	MaxUsers uint32
 }
 
 // Server holds the users connected to this node.
@@ -407,6 +414,10 @@ func (s *Server) join(u *user) bool {
 		s.reject(u, mumbleproto.Reject_None, "This node is cut off from the rest of the cluster. Please connect to another one.")
 		return false
 	}
+	if s.cfg.MaxUsers > 0 && uint32(len(s.users)+len(s.remote)) >= s.cfg.MaxUsers {
+		s.reject(u, mumbleproto.Reject_ServerFull, "The server is full.")
+		return false
+	}
 	taken := false
 	for _, o := range s.users {
 		taken = taken || o.name == u.name
@@ -430,8 +441,14 @@ func (s *Server) join(u *user) bool {
 	s.users[u.session] = u
 	u.lastTalk.Store(time.Now().UnixNano())
 	s.liveChanged()
-	// The first channel: a registered user's last one if it may enter it, else the root (6.1).
+	// The first channel: a registered user's last one if it may enter it, else the default channel if they may
+	// enter it, else the root (6.1).
 	u.channel = store.Root
+	if d := s.cfg.DefaultChannel; d != store.Root {
+		if _, ok := s.channels[d]; ok && s.permsLocked(u, d)&permEnter != 0 && !s.full(u, d) {
+			u.channel = d
+		}
+	}
 	if _, ok := s.channels[u.lastChannel]; ok && u.lastChannel != store.Root && s.permsLocked(u, u.lastChannel)&permEnter != 0 && !s.full(u, u.lastChannel) {
 		u.channel = u.lastChannel
 	}
@@ -461,6 +478,7 @@ func (s *Server) join(u *user) bool {
 	u.queried = u.channel
 	u.send(&mumbleproto.ServerConfig{
 		MaxBandwidth:       proto.Uint32(s.cfg.MaxBandwidth),
+		MaxUsers:           proto.Uint32(s.cfg.MaxUsers),
 		AllowHtml:          proto.Bool(true),
 		MessageLength:      proto.Uint32(5000),
 		ImageMessageLength: proto.Uint32(131072),

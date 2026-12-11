@@ -7,6 +7,7 @@
 //	foundation keygen -cert n.pem -key n.key                   make a node key and print its pin
 //	foundation pin n.pem                                       print the pin of a node certificate
 //	foundation murmur-check murmur.sqlite                      what an import would take over, writing nothing
+//	foundation murmur-tls murmur.sqlite cert.pem key.pem        write out the certificate Murmur presents to clients
 //	foundation ... -import-murmur murmur.sqlite                take a Murmur 1.5 database over, once (ADR-0037)
 //	foundation ... -api /run/ruumble/foundation.sock           serve the foundation API for the service (ADR-0031)
 //
@@ -65,6 +66,9 @@ func main() {
 		case "murmur-check":
 			exit(murmurCheck(os.Args[2:]))
 			return
+		case "murmur-tls":
+			exit(murmurTLS(os.Args[2:]))
+			return
 		}
 	}
 	exit(serve())
@@ -87,6 +91,9 @@ func serve() error {
 	certFile := flag.String("cert", "", "TLS certificate for Mumble clients in PEM; without -cert and -key a throwaway one is made")
 	keyFile := flag.String("key", "", "TLS key for Mumble clients in PEM")
 	welcome := flag.String("welcome", "", "welcome text shown to clients")
+	name := flag.String("name", "", "name of the server, shown as the root channel's name (Murmur's registerName); empty: the stored name")
+	defaultChannel := flag.Uint("default-channel", 0, "channel where people without a last channel arrive (Murmur's defaultchannel)")
+	maxUsers := flag.Uint("max-users", 0, "most people connected to the whole cluster at once (Murmur's users); 0: no limit")
 	clusterPath := flag.String("cluster", "", "cluster file (JSON); without it the node runs on its own")
 	nodeNumber := flag.Uint("node", 0, "this node's number in the cluster file")
 	nodeCert := flag.String("node-cert", "", "certificate of this node's key for the interconnect, in PEM")
@@ -118,10 +125,13 @@ func serve() error {
 	}
 	cfg := voice.Config{
 		// Mumble clients present their certificate when asked; its hash identifies them.
-		TLS:     &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, ClientAuth: tls.RequestClientCert},
-		Welcome: *welcome,
-		Log:     log,
-		Admins:  admins,
+		TLS:            &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, ClientAuth: tls.RequestClientCert},
+		Welcome:        *welcome,
+		Name:           *name,
+		DefaultChannel: uint32(*defaultChannel),
+		MaxUsers:       uint32(*maxUsers),
+		Log:            log,
+		Admins:         admins,
 	}
 	if *dataDir == "" {
 		if *clusterPath != "" {
@@ -364,6 +374,25 @@ func pin(args []string) error {
 	}
 	fmt.Println(mesh.PinOf(leaf))
 	return nil
+}
+
+// murmurTLS writes Murmur's certificate and key, so the node can present the certificate clients already accepted
+// (-cert, -key). The key file is readable by its owner only.
+func murmurTLS(args []string) error {
+	if len(args) != 3 {
+		return errors.New("usage: foundation murmur-tls murmur.sqlite cert.pem key.pem")
+	}
+	cert, key, err := murmur.TLS(args[0])
+	if err != nil {
+		return err
+	}
+	if _, err := tls.X509KeyPair(cert, key); err != nil {
+		return fmt.Errorf("Murmur's certificate and key do not fit together: %w", err)
+	}
+	if err := os.WriteFile(args[2], key, 0o600); err != nil {
+		return err
+	}
+	return os.WriteFile(args[1], cert, 0o644)
 }
 
 func murmurCheck(args []string) error {

@@ -100,7 +100,11 @@ func (s *Server) orderedChannels() []store.Channel {
 	return out
 }
 
-func channelState(c store.Channel, withLinks bool) *mumbleproto.ChannelState {
+// channelState is c as clients see it; the root carries the server's name when one is set (Config.Name).
+func (s *Server) channelState(c store.Channel, withLinks bool) *mumbleproto.ChannelState {
+	if c.ID == store.Root && s.cfg.Name != "" {
+		c.Name = s.cfg.Name
+	}
 	st := &mumbleproto.ChannelState{
 		ChannelId:   proto.Uint32(c.ID),
 		Name:        proto.String(c.Name),
@@ -123,7 +127,7 @@ func channelState(c store.Channel, withLinks bool) *mumbleproto.ChannelState {
 func (s *Server) sendChannels(u *user) {
 	ordered := s.orderedChannels()
 	for _, c := range ordered {
-		u.send(channelState(c, false))
+		u.send(s.channelState(c, false))
 	}
 	for _, c := range ordered {
 		if len(c.Links) > 0 {
@@ -195,7 +199,7 @@ func (s *Server) StoreChanged(ch store.Change) {
 	for _, c := range ch.Updated {
 		_, known := s.channels[c.ID]
 		s.channels[c.ID] = c
-		s.broadcast(channelState(c, true))
+		s.broadcast(s.channelState(c, true))
 		if !known {
 			s.log.Info("channel created", "id", c.ID, "name", c.Name)
 			// Users of other nodes who moved into it before it reached this node.

@@ -22,6 +22,9 @@ func (s *Server) Live() *foundationv1.Snapshot {
 	snap := &foundationv1.Snapshot{Server: &foundationv1.ServerInfo{}}
 	if root, ok := s.channels[store.Root]; ok {
 		snap.Server.Name = root.Name
+		if s.cfg.Name != "" {
+			snap.Server.Name = s.cfg.Name
+		}
 	}
 	ids := make([]uint32, 0, len(s.channels))
 	for id := range s.channels {
@@ -32,7 +35,7 @@ func (s *Server) Live() *foundationv1.Snapshot {
 		c := s.channels[id]
 		ch := &foundationv1.Channel{
 			Id:          c.ID,
-			Name:        c.Name,
+			Name:        s.channelState(c, false).GetName(),
 			Position:    c.Position,
 			Links:       append([]uint32{}, c.Links...),
 			Temporary:   c.Temporary,

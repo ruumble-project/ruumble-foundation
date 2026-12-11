@@ -1,10 +1,20 @@
 package murmur
 
 import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"database/sql"
+	"encoding/pem"
+	"math/big"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	_ "modernc.org/sqlite"
 
@@ -134,5 +144,30 @@ func TestOtherSchemaRefused(t *testing.T) {
 	db.Close()
 	if _, _, err := Read(path); err == nil {
 		t.Error("a Murmur 1.6 database was read as 1.5")
+	}
+}
+
+func TestTLSFromMurmur(t *testing.T) {
+	path := fixtureDB(t)
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Murmur"}, NotAfter: time.Now().Add(time.Hour)}
+	der, _ := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &k.PublicKey, k)
+	kder, _ := x509.MarshalPKCS8PrivateKey(k)
+	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: kder})
+	db, _ := sql.Open("sqlite", path)
+	if _, err := db.Exec(`CREATE TABLE config (server_id INTEGER NOT NULL, key TEXT, value TEXT); INSERT INTO config VALUES (1, 'certificate', ?), (1, 'key', ?)`, string(certPEM), string(keyPEM)); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	cert, key, err := TLS(path)
+	if err != nil || !bytes.Equal(cert, certPEM) || !bytes.Equal(key, keyPEM) {
+		t.Fatalf("TLS: %v", err)
+	}
+	if _, err := tls.X509KeyPair(cert, key); err != nil {
+		t.Error(err)
+	}
+	if _, _, err := TLS(fixtureDB(t)); err == nil {
+		t.Error("a database without certificate gave one")
 	}
 }

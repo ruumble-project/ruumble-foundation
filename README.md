@@ -86,11 +86,14 @@ A Murmur 1.5 database (`murmur.sqlite`) comes over once, into a fresh cluster (A
 
 ```sh
 foundation murmur-check murmur.sqlite                     # what would come over and what not, writing nothing
-foundation -cluster cluster.json -node 1 ... -import-murmur murmur.sqlite
+foundation murmur-tls murmur.sqlite cert.pem key.pem      # the certificate clients already accepted
+foundation -cluster cluster.json -node 1 -cert cert.pem -key key.pem ... -import-murmur murmur.sqlite
 ```
 
 Channels and users keep their ids. Left out, and listed by `murmur-check`: SuperUser, users registered without a
-certificate, stored channel listeners, avatars, Murmur's log and settings.
+certificate, stored channel listeners, avatars, Murmur's log and settings. Murmur's settings from its ini file that
+clients notice have flags: `registerName` is `-name`, `welcometext` is `-welcome`, `defaultchannel` is
+`-default-channel`, `users` is `-max-users`, `bandwidth` stays at Murmur's default of 558000 bit/s.
 
 ## Layout
 
