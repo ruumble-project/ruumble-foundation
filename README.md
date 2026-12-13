@@ -93,7 +93,8 @@ foundation -cluster cluster.json -node 1 -cert cert.pem -key key.pem ... -import
 Channels and users keep their ids. Left out, and listed by `murmur-check`: SuperUser, users registered without a
 certificate, stored channel listeners, avatars, Murmur's log and settings. Murmur's settings from its ini file that
 clients notice have flags: `registerName` is `-name`, `welcometext` is `-welcome`, `defaultchannel` is
-`-default-channel`, `users` is `-max-users`, `bandwidth` stays at Murmur's default of 558000 bit/s.
+`-default-channel`, `users` is `-max-users`, `serverpassword` is `-password-file` (asked only of people who are
+not registered, as Murmur does), `bandwidth` stays at Murmur's default of 558000 bit/s.
 
 ## Layout
 
