@@ -42,7 +42,7 @@ CREATE TABLE bans (server_id INTEGER NOT NULL, base BLOB, mask INTEGER, name TEX
 INSERT INTO meta VALUES ('pbkdf2_iterations', '32000'), ('version', '9');
 INSERT INTO servers VALUES (1);
 INSERT INTO channels VALUES (1, 0, NULL, 'Office', NULL), (1, 1, 0, 'A', 0), (1, 2, 1, 'B', 1);
-INSERT INTO channel_info VALUES (1, 2, 0, NULL), (1, 2, 1, '0'), (1, 2, 2, '0'), (1, 1, 0, 'desc A'), (1, 1, 1, '5'), (1, 1, 2, '3');
+INSERT INTO channel_info VALUES (1, 0, 0, 'ruumble: https://ruumble.example'), (1, 2, 0, NULL), (1, 2, 1, '0'), (1, 2, 2, '0'), (1, 1, 0, 'desc A'), (1, 1, 1, '5'), (1, 1, 2, '3');
 INSERT INTO channel_links VALUES (1, 1, 2), (1, 2, 1);
 INSERT INTO acl VALUES
  (1, 0, 1, NULL, 'admin', 1, 1, 1, NULL), (1, 0, 2, NULL, 'auth', 1, 1, 1024, NULL), (1, 0, 3, NULL, 'all', 1, 0, 524288, NULL),
@@ -117,7 +117,7 @@ func TestImportIntoAFreshStoreOnly(t *testing.T) {
 	}
 	tr, _ := s.Tree()
 	chs, _ := s.Channels()
-	if len(chs) != 3 || chs[0].Name != "Office" || len(chs[1].Links) != 1 {
+	if len(chs) != 3 || chs[0].Name != "Office" || chs[0].Description != "ruumble: https://ruumble.example" || len(chs[1].Links) != 1 {
 		t.Fatalf("channels %+v", chs)
 	}
 	// The imported ACL works as Murmur's did: bob (user 1, in cooks) speaks in A, an unregistered user does not

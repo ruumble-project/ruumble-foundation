@@ -23,7 +23,9 @@ func importMurmur(tx *sql.Tx, c *storev1.ImportMurmur) (*storev1.Result, Change,
 	}
 	for _, ch := range c.Channels {
 		if ch.Id == 0 {
-			if _, err := tx.Exec(`UPDATE channels SET name = ? WHERE id = 0`, c.RootName); err != nil {
+			// The root keeps its description too: Ruumble's plugin reads the service's address from it.
+			if _, err := tx.Exec(`UPDATE channels SET name = ?, description = ?, position = ?, max_users = ? WHERE id = 0`,
+				c.RootName, ch.Description, ch.Position, ch.MaxUsers); err != nil {
 				return nil, Change{}, err
 			}
 			continue
