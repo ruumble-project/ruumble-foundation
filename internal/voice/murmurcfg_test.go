@@ -1,7 +1,9 @@
 package voice
 
 import (
+	"crypto/tls"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -48,5 +50,60 @@ func TestServerNameDefaultChannelAndLimit(t *testing.T) {
 	proto.Unmarshal(c.until(wire.TypeReject), &rej)
 	if rej.GetType() != mumbleproto.Reject_ServerFull {
 		t.Errorf("reject %v", &rej)
+	}
+}
+
+// The server password: only people who are not registered give it (spec/rules/mumble-server-password.md).
+func TestServerPassword(t *testing.T) {
+	_, addr := startWith(t, func(c *Config) { c.Password = "s3cret" })
+	var session uint32
+	try := func(name, password string, cert ...tls.Certificate) (*mumbleproto.Reject, *client) {
+		t.Helper()
+		c := dial(t, addr, cert...)
+		c.send(&mumbleproto.Version{VersionV2: proto.Uint64(1<<48 | 6<<32)})
+		c.send(&mumbleproto.Authenticate{Username: proto.String(name), Password: proto.String(password), Opus: proto.Bool(true)})
+		c.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		for {
+			typ, body, err := wire.Read(c.conn)
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			switch typ {
+			case wire.TypeReject:
+				var r mumbleproto.Reject
+				proto.Unmarshal(body, &r)
+				return &r, c
+			case wire.TypeServerSync:
+				var s mumbleproto.ServerSync
+				proto.Unmarshal(body, &s)
+				session = s.GetSession()
+				return nil, c
+			}
+		}
+	}
+	for _, pw := range []string{"", "S3CRET", "s3cret "} {
+		if r, _ := try("guest", pw); r.GetType() != mumbleproto.Reject_WrongServerPW || r.GetReason() != "Invalid server password" {
+			t.Errorf("password %q: %v", pw, r)
+		}
+	}
+	// With the password a person gets in, and can register their certificate.
+	cert := certFor(t, "anna")
+	r, anna := try("anna", "s3cret", cert)
+	if r != nil {
+		t.Fatalf("anna with the password: %v", r)
+	}
+	registerSelf(anna, session)
+	anna.conn.Close()
+	// Registered by certificate: no password needed, also when the client still sends a wrong one.
+	for _, pw := range []string{"", "wrong"} {
+		if r, c := try("anna", pw, cert); r != nil {
+			t.Errorf("registered anna with %q: %v", pw, r)
+		} else {
+			c.conn.Close()
+		}
+	}
+	// A registered name without its certificate is WrongUserPW, before the server password.
+	if r, _ := try("anna", "s3cret"); r.GetType() != mumbleproto.Reject_WrongUserPW {
+		t.Errorf("anna's name without her certificate: %v", r)
 	}
 }

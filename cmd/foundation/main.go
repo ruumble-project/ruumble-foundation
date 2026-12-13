@@ -93,6 +93,7 @@ func serve() error {
 	welcome := flag.String("welcome", "", "welcome text shown to clients")
 	name := flag.String("name", "", "name of the server, shown as the root channel's name (Murmur's registerName); empty: the stored name")
 	defaultChannel := flag.Uint("default-channel", 0, "channel where people without a last channel arrive (Murmur's defaultchannel)")
+	passwordFile := flag.String("password-file", "", "file with the server password people who are not registered must give (Murmur's serverpassword); one trailing line break is ignored")
 	maxUsers := flag.Uint("max-users", 0, "most people connected to the whole cluster at once (Murmur's users); 0: no limit")
 	clusterPath := flag.String("cluster", "", "cluster file (JSON); without it the node runs on its own")
 	nodeNumber := flag.Uint("node", 0, "this node's number in the cluster file")
@@ -123,6 +124,17 @@ func serve() error {
 	if err != nil {
 		return err
 	}
+	var password string
+	if *passwordFile != "" {
+		b, err := os.ReadFile(*passwordFile)
+		if err != nil {
+			return err
+		}
+		password = strings.TrimSuffix(strings.TrimSuffix(string(b), "\n"), "\r")
+		if password == "" {
+			return fmt.Errorf("%s: the server password is empty", *passwordFile)
+		}
+	}
 	cfg := voice.Config{
 		// Mumble clients present their certificate when asked; its hash identifies them.
 		TLS:            &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, ClientAuth: tls.RequestClientCert},
@@ -130,6 +142,7 @@ func serve() error {
 		Name:           *name,
 		DefaultChannel: uint32(*defaultChannel),
 		MaxUsers:       uint32(*maxUsers),
+		Password:       password,
 		Log:            log,
 		Admins:         admins,
 	}

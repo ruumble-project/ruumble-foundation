@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/subtle"
 	"crypto/tls"
 	"encoding/hex"
 	"errors"
@@ -85,6 +86,9 @@ type Config struct {
 	DefaultChannel uint32
 	// MaxUsers is the most people connected to the cluster at once (Murmur's users); 0: no limit.
 	MaxUsers uint32
+	// Password is the server password (Murmur's serverpassword) that people who are not registered must give;
+	// empty: none (spec/rules/mumble-server-password.md).
+	Password string
 }
 
 // Server holds the users connected to this node.
@@ -202,6 +206,8 @@ type user struct {
 	perms map[uint32]uint32
 	// tokens are the access tokens from Authenticate, for #token entries (Section 5.4).
 	tokens []string
+	// password is what the client gave in Authenticate, checked against the server password.
+	password string
 	// queried is the channel the client last asked its permissions for (Section 8.4).
 	queried uint32
 	// cmds are the client's changes on their way to the cluster, in order (propose).
@@ -375,6 +381,7 @@ func (s *Server) handshake(conn net.Conn, u *user) (string, error) {
 				return "", s.reject(u, mumbleproto.Reject_WrongVersion, "Ruumble needs Mumble 1.5 or later.")
 			}
 			u.tokens = a.Tokens
+			u.password = a.GetPassword()
 			name := a.GetUsername()
 			if name == "" || len(name) > 128 {
 				return "", s.reject(u, mumbleproto.Reject_InvalidUsername, "Please choose a user name.")
@@ -407,7 +414,13 @@ func (s *Server) join(u *user) bool {
 	} else if owner := s.nameOwner(u.name); owner != "" {
 		s.reject(u, mumbleproto.Reject_WrongUserPW, "That name is registered. Connect with its certificate, or choose another name.")
 		return false
+	} else if s.cfg.Password != "" && subtle.ConstantTimeCompare([]byte(u.password), []byte(s.cfg.Password)) != 1 {
+		// Only people who are not registered give the server password; it is compared exactly, and an empty one is
+		// wrong. The client then asks for it and connects again (spec/rules/mumble-server-password.md).
+		s.reject(u, mumbleproto.Reject_WrongServerPW, "Invalid server password")
+		return false
 	}
+	u.password = ""
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.minority {
@@ -593,6 +606,7 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 		if proto.Unmarshal(body, &a) == nil && (len(a.Tokens) > 0 || len(u.tokens) > 0) {
 			s.mu.Lock()
 			u.tokens = a.Tokens
+			u.password = a.GetPassword()
 			s.forget(u)
 			for _, c := range s.orderedChannels() {
 				u.send(&mumbleproto.ChannelState{ChannelId: proto.Uint32(c.ID), CanEnter: proto.Bool(s.permsLocked(u, c.ID)&permEnter != 0)})
