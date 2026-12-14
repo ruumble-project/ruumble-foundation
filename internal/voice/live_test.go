@@ -141,3 +141,33 @@ func TestLiveEquipmentAndSessionWrite(t *testing.T) {
 		t.Error("bob's session is not the admin's, and bob has no Write")
 	}
 }
+
+// Task board requests come with the snapshot; their events go to the event watchers right away.
+func TestLiveTasksAndEvents(t *testing.T) {
+	s, addr := start(t)
+	a, _ := join(t, addr, "admin", adminCert(t))
+	createAs(a, 0, "Floor")
+	a.channelState("Floor", 0)
+	events, stop := s.TaskEvents()
+	defer stop()
+	for _, cmd := range []*storev1.Command{
+		{Command: &storev1.Command_SetEquipment{SetEquipment: &storev1.SetEquipment{ChannelId: 1, Equipment: &storev1.Equipment{Taskboard: true, WaveMinutes: 30, ClearDays: 7}}}},
+		{Command: &storev1.Command_TaskAsk{TaskAsk: &storev1.TaskAsk{Request: &foundationv1.TaskRequest{Id: "r1", ChannelId: 1, Text: "Help", Asker: &foundationv1.Person{CertHash: adminHash(t), Name: "admin"}}}}},
+	} {
+		if res, err := s.cfg.State.Propose(context.Background(), cmd); err != nil || res.Error != "" {
+			t.Fatal(res, err)
+		}
+	}
+	select {
+	case e := <-events:
+		if e.Kind != foundationv1.TaskEventKind_TASK_EVENT_KIND_ASKED || e.RequestId != "r1" || e.By.GetName() != "admin" {
+			t.Errorf("event %v", e)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no event")
+	}
+	snap := liveUntil(t, s, func(snap *foundationv1.Snapshot) bool { return len(snap.TaskRequests) == 1 })
+	if r := snap.TaskRequests[0]; r.Id != "r1" || r.State != foundationv1.TaskState_TASK_STATE_OPEN {
+		t.Errorf("request %v", r)
+	}
+}

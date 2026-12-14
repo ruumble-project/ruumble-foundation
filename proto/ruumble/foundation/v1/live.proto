@@ -28,7 +28,8 @@ message WatchResponse {
     BoardChanged board_changed = 3;
     Talking talking = 4;
     Delivery delivery = 5;
-    // To everyone who may enter the channel, the actor included (ADR-0033 in the server).
+    // Something happened on a task board; the service passes it on to everyone who may enter the channel, the
+    // actor included (ADR-0033 in the server). Sent right after the command is applied, before the snapshot with it.
     TaskEvent task_event = 6;
   }
   // 7 was EquipmentChanged: the snapshot carries the equipment (ADR-0038).
@@ -43,6 +44,8 @@ message Snapshot {
   repeated User users = 3;
   // Every channel whose equipment differs from the defaults (EquipmentService).
   repeated ChannelEquipment equipment = 4;
+  // Every request on every task board, oldest first (TaskBoardService).
+  repeated TaskRequest task_requests = 5;
 }
 
 message ServerInfo {

@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	foundationv1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1"
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/acl"
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
@@ -62,3 +63,7 @@ func (n *Node) StatusOf(h string) (store.StatusEntry, error)  { return n.store.S
 // Equipment reads the rooms' and floors' equipment from the store (ADR-0038).
 func (l *Local) Equipment() (map[uint32]store.Equipment, error) { return l.Store.Equipment() }
 func (n *Node) Equipment() (map[uint32]store.Equipment, error)  { return n.store.Equipment() }
+
+// Tasks reads the task board's requests from the store (ADR-0038).
+func (l *Local) Tasks() ([]*foundationv1.TaskRequest, error) { return l.Store.Tasks() }
+func (n *Node) Tasks() ([]*foundationv1.TaskRequest, error)  { return n.store.Tasks() }

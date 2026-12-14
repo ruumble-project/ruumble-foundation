@@ -194,7 +194,8 @@ type WatchResponse_Delivery struct {
 }
 
 type WatchResponse_TaskEvent struct {
-	// To everyone who may enter the channel, the actor included (ADR-0033 in the server).
+	// Something happened on a task board; the service passes it on to everyone who may enter the channel, the
+	// actor included (ADR-0033 in the server). Sent right after the command is applied, before the snapshot with it.
 	TaskEvent *TaskEvent `protobuf:"bytes,6,opt,name=task_event,json=taskEvent,proto3,oneof"`
 }
 
@@ -216,7 +217,9 @@ type Snapshot struct {
 	// Everyone connected to any node of the cluster.
 	Users []*User `protobuf:"bytes,3,rep,name=users,proto3" json:"users,omitempty"`
 	// Every channel whose equipment differs from the defaults (EquipmentService).
-	Equipment     []*ChannelEquipment `protobuf:"bytes,4,rep,name=equipment,proto3" json:"equipment,omitempty"`
+	Equipment []*ChannelEquipment `protobuf:"bytes,4,rep,name=equipment,proto3" json:"equipment,omitempty"`
+	// Every request on every task board, oldest first (TaskBoardService).
+	TaskRequests  []*TaskRequest `protobuf:"bytes,5,rep,name=task_requests,json=taskRequests,proto3" json:"task_requests,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -275,6 +278,13 @@ func (x *Snapshot) GetUsers() []*User {
 func (x *Snapshot) GetEquipment() []*ChannelEquipment {
 	if x != nil {
 		return x.Equipment
+	}
+	return nil
+}
+
+func (x *Snapshot) GetTaskRequests() []*TaskRequest {
+	if x != nil {
+		return x.TaskRequests
 	}
 	return nil
 }
@@ -1131,12 +1141,13 @@ const file_ruumble_foundation_v1_live_proto_rawDesc = "" +
 	"\bdelivery\x18\x05 \x01(\v2\x1f.ruumble.foundation.v1.DeliveryH\x00R\bdelivery\x12A\n" +
 	"\n" +
 	"task_event\x18\x06 \x01(\v2 .ruumble.foundation.v1.TaskEventH\x00R\ttaskEventB\a\n" +
-	"\x05eventJ\x04\b\a\x10\b\"\xfb\x01\n" +
+	"\x05eventJ\x04\b\a\x10\b\"\xc4\x02\n" +
 	"\bSnapshot\x129\n" +
 	"\x06server\x18\x01 \x01(\v2!.ruumble.foundation.v1.ServerInfoR\x06server\x12:\n" +
 	"\bchannels\x18\x02 \x03(\v2\x1e.ruumble.foundation.v1.ChannelR\bchannels\x121\n" +
 	"\x05users\x18\x03 \x03(\v2\x1b.ruumble.foundation.v1.UserR\x05users\x12E\n" +
-	"\tequipment\x18\x04 \x03(\v2'.ruumble.foundation.v1.ChannelEquipmentR\tequipment\":\n" +
+	"\tequipment\x18\x04 \x03(\v2'.ruumble.foundation.v1.ChannelEquipmentR\tequipment\x12G\n" +
+	"\rtask_requests\x18\x05 \x03(\v2\".ruumble.foundation.v1.TaskRequestR\ftaskRequests\":\n" +
 	"\n" +
 	"ServerInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
@@ -1241,7 +1252,8 @@ var file_ruumble_foundation_v1_live_proto_goTypes = []any{
 	(*Position)(nil),         // 15: ruumble.foundation.v1.Position
 	(*TaskEvent)(nil),        // 16: ruumble.foundation.v1.TaskEvent
 	(*ChannelEquipment)(nil), // 17: ruumble.foundation.v1.ChannelEquipment
-	(*UserStatus)(nil),       // 18: ruumble.foundation.v1.UserStatus
+	(*TaskRequest)(nil),      // 18: ruumble.foundation.v1.TaskRequest
+	(*UserStatus)(nil),       // 19: ruumble.foundation.v1.UserStatus
 }
 var file_ruumble_foundation_v1_live_proto_depIdxs = []int32{
 	14, // 0: ruumble.foundation.v1.WatchRequest.actor:type_name -> ruumble.foundation.v1.Actor
@@ -1255,22 +1267,23 @@ var file_ruumble_foundation_v1_live_proto_depIdxs = []int32{
 	4,  // 8: ruumble.foundation.v1.Snapshot.channels:type_name -> ruumble.foundation.v1.Channel
 	5,  // 9: ruumble.foundation.v1.Snapshot.users:type_name -> ruumble.foundation.v1.User
 	17, // 10: ruumble.foundation.v1.Snapshot.equipment:type_name -> ruumble.foundation.v1.ChannelEquipment
-	6,  // 11: ruumble.foundation.v1.User.permissions:type_name -> ruumble.foundation.v1.Permissions
-	18, // 12: ruumble.foundation.v1.User.status:type_name -> ruumble.foundation.v1.UserStatus
-	10, // 13: ruumble.foundation.v1.Delivery.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
-	11, // 14: ruumble.foundation.v1.Delivery.nudge:type_name -> ruumble.foundation.v1.Nudge
-	14, // 15: ruumble.foundation.v1.RelayRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	10, // 16: ruumble.foundation.v1.RelayRequest.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
-	11, // 17: ruumble.foundation.v1.RelayRequest.nudge:type_name -> ruumble.foundation.v1.Nudge
-	0,  // 18: ruumble.foundation.v1.LiveService.Watch:input_type -> ruumble.foundation.v1.WatchRequest
-	12, // 19: ruumble.foundation.v1.LiveService.Relay:input_type -> ruumble.foundation.v1.RelayRequest
-	1,  // 20: ruumble.foundation.v1.LiveService.Watch:output_type -> ruumble.foundation.v1.WatchResponse
-	13, // 21: ruumble.foundation.v1.LiveService.Relay:output_type -> ruumble.foundation.v1.RelayResponse
-	20, // [20:22] is the sub-list for method output_type
-	18, // [18:20] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	18, // 11: ruumble.foundation.v1.Snapshot.task_requests:type_name -> ruumble.foundation.v1.TaskRequest
+	6,  // 12: ruumble.foundation.v1.User.permissions:type_name -> ruumble.foundation.v1.Permissions
+	19, // 13: ruumble.foundation.v1.User.status:type_name -> ruumble.foundation.v1.UserStatus
+	10, // 14: ruumble.foundation.v1.Delivery.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
+	11, // 15: ruumble.foundation.v1.Delivery.nudge:type_name -> ruumble.foundation.v1.Nudge
+	14, // 16: ruumble.foundation.v1.RelayRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	10, // 17: ruumble.foundation.v1.RelayRequest.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
+	11, // 18: ruumble.foundation.v1.RelayRequest.nudge:type_name -> ruumble.foundation.v1.Nudge
+	0,  // 19: ruumble.foundation.v1.LiveService.Watch:input_type -> ruumble.foundation.v1.WatchRequest
+	12, // 20: ruumble.foundation.v1.LiveService.Relay:input_type -> ruumble.foundation.v1.RelayRequest
+	1,  // 21: ruumble.foundation.v1.LiveService.Watch:output_type -> ruumble.foundation.v1.WatchResponse
+	13, // 22: ruumble.foundation.v1.LiveService.Relay:output_type -> ruumble.foundation.v1.RelayResponse
+	21, // [21:23] is the sub-list for method output_type
+	19, // [19:21] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_foundation_v1_live_proto_init() }

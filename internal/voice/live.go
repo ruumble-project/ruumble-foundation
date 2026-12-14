@@ -108,6 +108,9 @@ func (s *Server) Live() *foundationv1.Snapshot {
 		snap.Users = append(snap.Users, lu)
 	}
 	sort.Slice(snap.Users, func(i, j int) bool { return snap.Users[i].Session < snap.Users[j].Session })
+	for _, r := range s.tasks {
+		snap.TaskRequests = append(snap.TaskRequests, proto.Clone(r).(*foundationv1.TaskRequest))
+	}
 	for _, id := range ids {
 		if e, ok := s.equipment[id]; ok {
 			snap.Equipment = append(snap.Equipment, &foundationv1.ChannelEquipment{ChannelId: id, Equipment: EquipmentProto(e)})
@@ -251,4 +254,88 @@ func (s *Server) liveChanged() {
 		default:
 		}
 	}
+}
+
+// loadTasks reads the task board's requests from the store. Called with s.mu held, or before the server runs.
+func (s *Server) loadTasks() {
+	if s.cfg.State == nil {
+		return
+	}
+	t, err := s.cfg.State.Tasks()
+	if err != nil {
+		s.log.Error("reading task board", "err", err)
+		return
+	}
+	s.tasks = t
+	s.liveChanged()
+}
+
+// TaskEvents returns a channel that receives what happens on the task boards, and a function to stop receiving. A
+// reader that falls 64 events behind loses the oldest ones. Events come before the snapshot that holds their change.
+func (s *Server) TaskEvents() (<-chan *foundationv1.TaskEvent, func()) {
+	ch := make(chan *foundationv1.TaskEvent, 64)
+	s.mu.Lock()
+	if s.eventWatchers == nil {
+		s.eventWatchers = map[chan *foundationv1.TaskEvent]bool{}
+	}
+	s.eventWatchers[ch] = true
+	s.mu.Unlock()
+	return ch, func() {
+		s.mu.Lock()
+		delete(s.eventWatchers, ch)
+		s.mu.Unlock()
+	}
+}
+
+// taskEvent passes e to every event watcher. Called with s.mu held.
+func (s *Server) taskEvent(e *foundationv1.TaskEvent) {
+	for ch := range s.eventWatchers {
+		select {
+		case ch <- e:
+		default:
+		}
+	}
+}
+
+// SessionAt is where the session of the person with certHash is, connected to any node, and their name there.
+func (s *Server) SessionAt(certHash string, session uint32) (channel uint32, name string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if u := s.users[session]; u != nil && u.certHash != "" && u.certHash == certHash {
+		return u.channel, u.name, true
+	}
+	if r := s.remote[session]; r != nil && r.s.CertHash != "" && r.s.CertHash == certHash {
+		return r.s.ChannelId, r.s.Name, true
+	}
+	return 0, "", false
+}
+
+// SessionEnter says whether session belongs to the person with certHash and may enter channel.
+func (s *Server) SessionEnter(certHash string, session, channel uint32) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var hash string
+	if u := s.users[session]; u != nil {
+		hash = u.certHash
+	} else if r := s.remote[session]; r != nil {
+		hash = r.s.CertHash
+	}
+	return hash != "" && hash == certHash && s.sessionPerms(session, channel)&permEnter != 0
+}
+
+// Connected is the name of someone with certHash connected to any node.
+func (s *Server) Connected(certHash string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, u := range s.users {
+		if certHash != "" && u.certHash == certHash {
+			return u.name, true
+		}
+	}
+	for _, r := range s.remote {
+		if certHash != "" && r.s.CertHash == certHash {
+			return r.s.Name, true
+		}
+	}
+	return "", false
 }

@@ -20,12 +20,19 @@ type State interface {
 	Propose(ctx context.Context, cmd *storev1.Command) (*storev1.Result, error)
 	StatusOf(certHash string) (store.StatusEntry, error)
 	Equipment() (map[uint32]store.Equipment, error)
+	Tasks() ([]*foundationv1.TaskRequest, error)
 }
 
 // Sessions is what the API asks the voice server about connected people, for commands that need a permission.
 type Sessions interface {
 	// SessionWrite: session is the person's, connected to some node, with Write on channel.
 	SessionWrite(certHash string, session, channel uint32) bool
+	// SessionEnter: session is the person's, connected to some node, and may enter channel.
+	SessionEnter(certHash string, session, channel uint32) bool
+	// SessionAt: where the person's session is and their name there.
+	SessionAt(certHash string, session uint32) (channel uint32, name string, ok bool)
+	// Connected: the name of someone with this certificate connected to any node.
+	Connected(certHash string) (string, bool)
 	Channels() map[uint32]store.Channel
 }
 

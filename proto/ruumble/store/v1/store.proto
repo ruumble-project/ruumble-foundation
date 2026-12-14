@@ -4,6 +4,9 @@ syntax = "proto3";
 
 package ruumble.store.v1;
 
+import "ruumble/foundation/v1/board.proto";
+import "ruumble/foundation/v1/taskboard.proto";
+
 // One log entry: a command, stamped before Raft by the node that took the request. Applying it uses nothing else.
 message Command {
   // Random, 16 bytes, made by the node that took the request.
@@ -27,6 +30,13 @@ message Command {
     PruneStatuses prune_statuses = 62;
     SetEquipment set_equipment = 70;
     ImportEquipment import_equipment = 71;
+    TaskAsk task_ask = 80;
+    TaskAct task_act = 81;
+    TaskThank task_thank = 82;
+    TaskClear task_clear = 83;
+    TaskPrune task_prune = 84;
+    TaskMarkReminded task_mark_reminded = 85;
+    TaskImport task_import = 86;
   }
 }
 
@@ -186,6 +196,10 @@ message Result {
   uint32 removed = 4;
   // Entries an import took over.
   uint32 imported = 5;
+  // The task request a command made or changed.
+  ruumble.foundation.v1.TaskRequest task_request = 6;
+  // With error: "not-found", "forbidden" or "invalid" for a task board command the rules refuse.
+  string code = 7;
 }
 
 // Sets the actor's status (ADR-0018 in the server). The text is already one line with single spaces; the node that
@@ -225,4 +239,41 @@ message ChannelEquipment {
 // The service's equipment.json, once, into a store without equipment (ADR-0038).
 message ImportEquipment {
   repeated ChannelEquipment channels = 1;
+}
+
+// The task board (server ADR-0033). The node that took the request checked who acts (in the room, Enter, Write) and
+// stamped id and times; applying checks the board is on, the limits and the rules (internal/taskboard).
+message TaskAsk {
+  // Complete: id, channel, text, chips, asker, target, state open, created and changed at the stamp.
+  ruumble.foundation.v1.TaskRequest request = 1;
+}
+
+message TaskAct {
+  string request_id = 1;
+  ruumble.foundation.v1.TaskAction action = 2;
+  ruumble.foundation.v1.Person actor = 3;
+}
+
+message TaskThank {
+  string request_id = 1;
+  ruumble.foundation.v1.Person actor = 2;
+  ruumble.foundation.v1.ThanksMotif motif = 3;
+  string text = 4;
+}
+
+// Removes every request of a channel (room care).
+message TaskClear {
+  uint32 channel_id = 1;
+}
+
+// Removes done requests older than their channel's clear_days before proposed_at_unix_ms. Proposed by the leader.
+message TaskPrune {}
+
+message TaskMarkReminded {
+  string request_id = 1;
+}
+
+// The service's taskboard.json, once, into a store without requests (ADR-0038).
+message TaskImport {
+  repeated ruumble.foundation.v1.TaskRequest requests = 1;
 }

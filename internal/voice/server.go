@@ -27,6 +27,7 @@ import (
 
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleudp"
+	foundationv1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1"
 	nodev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/node/v1"
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/acl"
@@ -117,6 +118,9 @@ type Server struct {
 	statusTimer *time.Timer
 	// equipment of rooms and floors that differs from the defaults (live.go).
 	equipment map[uint32]store.Equipment
+	// tasks are the task board's requests; eventWatchers get its events (live.go).
+	tasks         []*foundationv1.TaskRequest
+	eventWatchers map[chan *foundationv1.TaskEvent]bool
 }
 
 // New makes a server; Serve starts it.
@@ -148,6 +152,7 @@ func New(cfg Config) *Server {
 	s.loadChannels()
 	s.loadStatuses()
 	s.loadEquipment()
+	s.loadTasks()
 	return s
 }
 

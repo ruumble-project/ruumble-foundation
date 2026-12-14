@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ruumble-project/ruumble-foundation/gen/mumble/mumbleproto"
+	foundationv1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1"
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/acl"
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
@@ -30,6 +31,8 @@ type State interface {
 	Statuses() (map[string]store.Status, error)
 	// Equipment of rooms and floors that differs from the defaults (ADR-0038).
 	Equipment() (map[uint32]store.Equipment, error)
+	// Tasks are the task board's requests (ADR-0038).
+	Tasks() ([]*foundationv1.TaskRequest, error)
 }
 
 // Mumble's permission bits, as spec/rules/mumble-acl.md Section 2 lists them.
@@ -179,6 +182,12 @@ func (s *Server) StoreChanged(ch store.Change) {
 	}
 	if ch.Equipment || ch.Reset {
 		s.loadEquipment()
+	}
+	if ch.Tasks || ch.Reset {
+		s.loadTasks()
+	}
+	for _, e := range ch.TaskEvents {
+		s.taskEvent(e)
 	}
 	if !ch.Reset {
 		// Permissions follow every change: ACLs, groups, channels, registrations (Section 14). After a change to

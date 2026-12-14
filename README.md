@@ -79,7 +79,9 @@ far it serves `LiveService.Watch`, the service's shared stream of the live state
 everyone on every node with their permissions and statuses, and a new one after every change (ADR-0038); and
 `StatusService` (get, set, clear a person's status; the commands go through Raft, the leader forgets people without a
 status after 90 days); and `EquipmentService` (rooms' and floors' equipment; setting it needs Mumble's Write on the
-channel, which the node checks for the session named as actor; a one-time import of the service's `equipment.json`).
+channel, which the node checks for the session named as actor; a one-time import of the service's `equipment.json`);
+and `TaskBoardService` (the task board: the rules in `internal/taskboard`, checked against the site office's
+`spec/rules/taskboard.json`; every change sends a `TaskEvent` on the Watch; the leader clears done requests).
 
 ## Taking over a Murmur server
 

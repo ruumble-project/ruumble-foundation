@@ -465,12 +465,13 @@ func importMurmur(ctx context.Context, path string, state voice.State, log *slog
 	}
 }
 
-// housekeeping has the stored state forget what it keeps only for a while: every hour, on the node that leads (or a
-// node alone), people without a status whose entry has not changed for 90 days (ADR-0038).
+// housekeeping has the stored state forget what it keeps only for a while, on the node that leads (or a node alone):
+// every 5 minutes done task board requests whose channel's clear_days have passed, every hour people without a
+// status whose entry has not changed for 90 days (ADR-0038; ADR-0031 open question 4).
 func housekeeping(ctx context.Context, state voice.State, leads func() bool, log *slog.Logger) {
-	t := time.NewTicker(time.Hour)
+	t := time.NewTicker(5 * time.Minute)
 	defer t.Stop()
-	for {
+	for tick := 1; ; tick++ {
 		select {
 		case <-ctx.Done():
 			return
@@ -479,12 +480,18 @@ func housekeeping(ctx context.Context, state voice.State, leads func() bool, log
 		if !leads() {
 			continue
 		}
-		res, err := state.Propose(ctx, &storev1.Command{Command: &storev1.Command_PruneStatuses{PruneStatuses: &storev1.PruneStatuses{}}})
-		switch {
-		case err != nil:
-			log.Warn("pruning statuses", "err", err)
-		case res.GetRemoved() > 0:
-			log.Info("statuses forgotten", "people", res.GetRemoved())
+		run := func(what string, cmd *storev1.Command) {
+			res, err := state.Propose(ctx, cmd)
+			switch {
+			case err != nil:
+				log.Warn("housekeeping", "what", what, "err", err)
+			case res.GetRemoved() > 0:
+				log.Info("housekeeping", "what", what, "removed", res.GetRemoved())
+			}
+		}
+		run("task board", &storev1.Command{Command: &storev1.Command_TaskPrune{TaskPrune: &storev1.TaskPrune{}}})
+		if tick%12 == 0 {
+			run("statuses", &storev1.Command{Command: &storev1.Command_PruneStatuses{PruneStatuses: &storev1.PruneStatuses{}}})
 		}
 	}
 }

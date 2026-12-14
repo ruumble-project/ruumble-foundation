@@ -10,6 +10,7 @@
 package storev1
 
 import (
+	v1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -49,6 +50,13 @@ type Command struct {
 	//	*Command_PruneStatuses
 	//	*Command_SetEquipment
 	//	*Command_ImportEquipment
+	//	*Command_TaskAsk
+	//	*Command_TaskAct
+	//	*Command_TaskThank
+	//	*Command_TaskClear
+	//	*Command_TaskPrune
+	//	*Command_TaskMarkReminded
+	//	*Command_TaskImport
 	Command       isCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -247,6 +255,69 @@ func (x *Command) GetImportEquipment() *ImportEquipment {
 	return nil
 }
 
+func (x *Command) GetTaskAsk() *TaskAsk {
+	if x != nil {
+		if x, ok := x.Command.(*Command_TaskAsk); ok {
+			return x.TaskAsk
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetTaskAct() *TaskAct {
+	if x != nil {
+		if x, ok := x.Command.(*Command_TaskAct); ok {
+			return x.TaskAct
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetTaskThank() *TaskThank {
+	if x != nil {
+		if x, ok := x.Command.(*Command_TaskThank); ok {
+			return x.TaskThank
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetTaskClear() *TaskClear {
+	if x != nil {
+		if x, ok := x.Command.(*Command_TaskClear); ok {
+			return x.TaskClear
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetTaskPrune() *TaskPrune {
+	if x != nil {
+		if x, ok := x.Command.(*Command_TaskPrune); ok {
+			return x.TaskPrune
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetTaskMarkReminded() *TaskMarkReminded {
+	if x != nil {
+		if x, ok := x.Command.(*Command_TaskMarkReminded); ok {
+			return x.TaskMarkReminded
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetTaskImport() *TaskImport {
+	if x != nil {
+		if x, ok := x.Command.(*Command_TaskImport); ok {
+			return x.TaskImport
+		}
+	}
+	return nil
+}
+
 type isCommand_Command interface {
 	isCommand_Command()
 }
@@ -311,6 +382,34 @@ type Command_ImportEquipment struct {
 	ImportEquipment *ImportEquipment `protobuf:"bytes,71,opt,name=import_equipment,json=importEquipment,proto3,oneof"`
 }
 
+type Command_TaskAsk struct {
+	TaskAsk *TaskAsk `protobuf:"bytes,80,opt,name=task_ask,json=taskAsk,proto3,oneof"`
+}
+
+type Command_TaskAct struct {
+	TaskAct *TaskAct `protobuf:"bytes,81,opt,name=task_act,json=taskAct,proto3,oneof"`
+}
+
+type Command_TaskThank struct {
+	TaskThank *TaskThank `protobuf:"bytes,82,opt,name=task_thank,json=taskThank,proto3,oneof"`
+}
+
+type Command_TaskClear struct {
+	TaskClear *TaskClear `protobuf:"bytes,83,opt,name=task_clear,json=taskClear,proto3,oneof"`
+}
+
+type Command_TaskPrune struct {
+	TaskPrune *TaskPrune `protobuf:"bytes,84,opt,name=task_prune,json=taskPrune,proto3,oneof"`
+}
+
+type Command_TaskMarkReminded struct {
+	TaskMarkReminded *TaskMarkReminded `protobuf:"bytes,85,opt,name=task_mark_reminded,json=taskMarkReminded,proto3,oneof"`
+}
+
+type Command_TaskImport struct {
+	TaskImport *TaskImport `protobuf:"bytes,86,opt,name=task_import,json=taskImport,proto3,oneof"`
+}
+
 func (*Command_CreateChannel) isCommand_Command() {}
 
 func (*Command_UpdateChannel) isCommand_Command() {}
@@ -340,6 +439,20 @@ func (*Command_PruneStatuses) isCommand_Command() {}
 func (*Command_SetEquipment) isCommand_Command() {}
 
 func (*Command_ImportEquipment) isCommand_Command() {}
+
+func (*Command_TaskAsk) isCommand_Command() {}
+
+func (*Command_TaskAct) isCommand_Command() {}
+
+func (*Command_TaskThank) isCommand_Command() {}
+
+func (*Command_TaskClear) isCommand_Command() {}
+
+func (*Command_TaskPrune) isCommand_Command() {}
+
+func (*Command_TaskMarkReminded) isCommand_Command() {}
+
+func (*Command_TaskImport) isCommand_Command() {}
 
 // Who asked. Permission was checked by the node that took the request (ADR-0035: the -admins file until ACLs).
 type Actor struct {
@@ -1536,7 +1649,11 @@ type Result struct {
 	// Entries a housekeeping command removed.
 	Removed uint32 `protobuf:"varint,4,opt,name=removed,proto3" json:"removed,omitempty"`
 	// Entries an import took over.
-	Imported      uint32 `protobuf:"varint,5,opt,name=imported,proto3" json:"imported,omitempty"`
+	Imported uint32 `protobuf:"varint,5,opt,name=imported,proto3" json:"imported,omitempty"`
+	// The task request a command made or changed.
+	TaskRequest *v1.TaskRequest `protobuf:"bytes,6,opt,name=task_request,json=taskRequest,proto3" json:"task_request,omitempty"`
+	// With error: "not-found", "forbidden" or "invalid" for a task board command the rules refuse.
+	Code          string `protobuf:"bytes,7,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1604,6 +1721,20 @@ func (x *Result) GetImported() uint32 {
 		return x.Imported
 	}
 	return 0
+}
+
+func (x *Result) GetTaskRequest() *v1.TaskRequest {
+	if x != nil {
+		return x.TaskRequest
+	}
+	return nil
+}
+
+func (x *Result) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
 }
 
 // Sets the actor's status (ADR-0018 in the server). The text is already one line with single spaces; the node that
@@ -1955,11 +2086,357 @@ func (x *ImportEquipment) GetChannels() []*ChannelEquipment {
 	return nil
 }
 
+// The task board (server ADR-0033). The node that took the request checked who acts (in the room, Enter, Write) and
+// stamped id and times; applying checks the board is on, the limits and the rules (internal/taskboard).
+type TaskAsk struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Complete: id, channel, text, chips, asker, target, state open, created and changed at the stamp.
+	Request       *v1.TaskRequest `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskAsk) Reset() {
+	*x = TaskAsk{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskAsk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskAsk) ProtoMessage() {}
+
+func (x *TaskAsk) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskAsk.ProtoReflect.Descriptor instead.
+func (*TaskAsk) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *TaskAsk) GetRequest() *v1.TaskRequest {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+type TaskAct struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Action        v1.TaskAction          `protobuf:"varint,2,opt,name=action,proto3,enum=ruumble.foundation.v1.TaskAction" json:"action,omitempty"`
+	Actor         *v1.Person             `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskAct) Reset() {
+	*x = TaskAct{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskAct) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskAct) ProtoMessage() {}
+
+func (x *TaskAct) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskAct.ProtoReflect.Descriptor instead.
+func (*TaskAct) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *TaskAct) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *TaskAct) GetAction() v1.TaskAction {
+	if x != nil {
+		return x.Action
+	}
+	return v1.TaskAction(0)
+}
+
+func (x *TaskAct) GetActor() *v1.Person {
+	if x != nil {
+		return x.Actor
+	}
+	return nil
+}
+
+type TaskThank struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Actor         *v1.Person             `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
+	Motif         v1.ThanksMotif         `protobuf:"varint,3,opt,name=motif,proto3,enum=ruumble.foundation.v1.ThanksMotif" json:"motif,omitempty"`
+	Text          string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskThank) Reset() {
+	*x = TaskThank{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskThank) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskThank) ProtoMessage() {}
+
+func (x *TaskThank) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskThank.ProtoReflect.Descriptor instead.
+func (*TaskThank) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *TaskThank) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *TaskThank) GetActor() *v1.Person {
+	if x != nil {
+		return x.Actor
+	}
+	return nil
+}
+
+func (x *TaskThank) GetMotif() v1.ThanksMotif {
+	if x != nil {
+		return x.Motif
+	}
+	return v1.ThanksMotif(0)
+}
+
+func (x *TaskThank) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+// Removes every request of a channel (room care).
+type TaskClear struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskClear) Reset() {
+	*x = TaskClear{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskClear) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskClear) ProtoMessage() {}
+
+func (x *TaskClear) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskClear.ProtoReflect.Descriptor instead.
+func (*TaskClear) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *TaskClear) GetChannelId() uint32 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+// Removes done requests older than their channel's clear_days before proposed_at_unix_ms. Proposed by the leader.
+type TaskPrune struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskPrune) Reset() {
+	*x = TaskPrune{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskPrune) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskPrune) ProtoMessage() {}
+
+func (x *TaskPrune) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskPrune.ProtoReflect.Descriptor instead.
+func (*TaskPrune) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{29}
+}
+
+type TaskMarkReminded struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskMarkReminded) Reset() {
+	*x = TaskMarkReminded{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskMarkReminded) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskMarkReminded) ProtoMessage() {}
+
+func (x *TaskMarkReminded) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskMarkReminded.ProtoReflect.Descriptor instead.
+func (*TaskMarkReminded) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *TaskMarkReminded) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+// The service's taskboard.json, once, into a store without requests (ADR-0038).
+type TaskImport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Requests      []*v1.TaskRequest      `protobuf:"bytes,1,rep,name=requests,proto3" json:"requests,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskImport) Reset() {
+	*x = TaskImport{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskImport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskImport) ProtoMessage() {}
+
+func (x *TaskImport) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskImport.ProtoReflect.Descriptor instead.
+func (*TaskImport) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *TaskImport) GetRequests() []*v1.TaskRequest {
+	if x != nil {
+		return x.Requests
+	}
+	return nil
+}
+
 var File_ruumble_store_v1_store_proto protoreflect.FileDescriptor
 
 const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
-	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\"\x81\t\n" +
+	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\x1a!ruumble/foundation/v1/board.proto\x1a%ruumble/foundation/v1/taskboard.proto\"\xc0\f\n" +
 	"\aCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12-\n" +
 	"\x13proposed_at_unix_ms\x18\x02 \x01(\x03R\x10proposedAtUnixMs\x12-\n" +
@@ -1981,7 +2458,18 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\fclear_status\x18= \x01(\v2\x1d.ruumble.store.v1.ClearStatusH\x00R\vclearStatus\x12H\n" +
 	"\x0eprune_statuses\x18> \x01(\v2\x1f.ruumble.store.v1.PruneStatusesH\x00R\rpruneStatuses\x12E\n" +
 	"\rset_equipment\x18F \x01(\v2\x1e.ruumble.store.v1.SetEquipmentH\x00R\fsetEquipment\x12N\n" +
-	"\x10import_equipment\x18G \x01(\v2!.ruumble.store.v1.ImportEquipmentH\x00R\x0fimportEquipmentB\t\n" +
+	"\x10import_equipment\x18G \x01(\v2!.ruumble.store.v1.ImportEquipmentH\x00R\x0fimportEquipment\x126\n" +
+	"\btask_ask\x18P \x01(\v2\x19.ruumble.store.v1.TaskAskH\x00R\ataskAsk\x126\n" +
+	"\btask_act\x18Q \x01(\v2\x19.ruumble.store.v1.TaskActH\x00R\ataskAct\x12<\n" +
+	"\n" +
+	"task_thank\x18R \x01(\v2\x1b.ruumble.store.v1.TaskThankH\x00R\ttaskThank\x12<\n" +
+	"\n" +
+	"task_clear\x18S \x01(\v2\x1b.ruumble.store.v1.TaskClearH\x00R\ttaskClear\x12<\n" +
+	"\n" +
+	"task_prune\x18T \x01(\v2\x1b.ruumble.store.v1.TaskPruneH\x00R\ttaskPrune\x12R\n" +
+	"\x12task_mark_reminded\x18U \x01(\v2\".ruumble.store.v1.TaskMarkRemindedH\x00R\x10taskMarkReminded\x12?\n" +
+	"\vtask_import\x18V \x01(\v2\x1c.ruumble.store.v1.TaskImportH\x00R\n" +
+	"taskImportB\t\n" +
 	"\acommand\"R\n" +
 	"\x05Actor\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x18\n" +
@@ -2092,14 +2580,16 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\tcert_hash\x18\x03 \x01(\tR\bcertHash\x12\x18\n" +
 	"\acomment\x18\x04 \x01(\tR\acomment\x12)\n" +
 	"\x11last_seen_unix_ms\x18\x05 \x01(\x03R\x0elastSeenUnixMs\x12!\n" +
-	"\flast_channel\x18\x06 \x01(\rR\vlastChannel\"\x8c\x01\n" +
+	"\flast_channel\x18\x06 \x01(\rR\vlastChannel\"\xe7\x01\n" +
 	"\x06Result\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x02 \x01(\rR\tchannelId\x12\x17\n" +
 	"\auser_id\x18\x03 \x01(\rR\x06userId\x12\x18\n" +
 	"\aremoved\x18\x04 \x01(\rR\aremoved\x12\x1a\n" +
-	"\bimported\x18\x05 \x01(\rR\bimported\"J\n" +
+	"\bimported\x18\x05 \x01(\rR\bimported\x12E\n" +
+	"\ftask_request\x18\x06 \x01(\v2\".ruumble.foundation.v1.TaskRequestR\vtaskRequest\x12\x12\n" +
+	"\x04code\x18\a \x01(\tR\x04code\"J\n" +
 	"\tSetStatus\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1d\n" +
 	"\aminutes\x18\x02 \x01(\rH\x00R\aminutes\x88\x01\x01B\n" +
@@ -2122,7 +2612,30 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"channel_id\x18\x01 \x01(\rR\tchannelId\x129\n" +
 	"\tequipment\x18\x02 \x01(\v2\x1b.ruumble.store.v1.EquipmentR\tequipment\"Q\n" +
 	"\x0fImportEquipment\x12>\n" +
-	"\bchannels\x18\x01 \x03(\v2\".ruumble.store.v1.ChannelEquipmentR\bchannelsB\xd0\x01\n" +
+	"\bchannels\x18\x01 \x03(\v2\".ruumble.store.v1.ChannelEquipmentR\bchannels\"G\n" +
+	"\aTaskAsk\x12<\n" +
+	"\arequest\x18\x01 \x01(\v2\".ruumble.foundation.v1.TaskRequestR\arequest\"\x98\x01\n" +
+	"\aTaskAct\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x129\n" +
+	"\x06action\x18\x02 \x01(\x0e2!.ruumble.foundation.v1.TaskActionR\x06action\x123\n" +
+	"\x05actor\x18\x03 \x01(\v2\x1d.ruumble.foundation.v1.PersonR\x05actor\"\xad\x01\n" +
+	"\tTaskThank\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x123\n" +
+	"\x05actor\x18\x02 \x01(\v2\x1d.ruumble.foundation.v1.PersonR\x05actor\x128\n" +
+	"\x05motif\x18\x03 \x01(\x0e2\".ruumble.foundation.v1.ThanksMotifR\x05motif\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\"*\n" +
+	"\tTaskClear\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\"\v\n" +
+	"\tTaskPrune\"1\n" +
+	"\x10TaskMarkReminded\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\"L\n" +
+	"\n" +
+	"TaskImport\x12>\n" +
+	"\brequests\x18\x01 \x03(\v2\".ruumble.foundation.v1.TaskRequestR\brequestsB\xd0\x01\n" +
 	"\x14com.ruumble.store.v1B\n" +
 	"StoreProtoP\x01ZJgithub.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1;storev1\xa2\x02\x03RSX\xaa\x02\x10Ruumble.Store.V1\xca\x02\x10Ruumble\\Store\\V1\xe2\x02\x1cRuumble\\Store\\V1\\GPBMetadata\xea\x02\x12Ruumble::Store::V1b\x06proto3"
 
@@ -2138,7 +2651,7 @@ func file_ruumble_store_v1_store_proto_rawDescGZIP() []byte {
 	return file_ruumble_store_v1_store_proto_rawDescData
 }
 
-var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_ruumble_store_v1_store_proto_goTypes = []any{
 	(*Command)(nil),          // 0: ruumble.store.v1.Command
 	(*Actor)(nil),            // 1: ruumble.store.v1.Actor
@@ -2165,6 +2678,17 @@ var file_ruumble_store_v1_store_proto_goTypes = []any{
 	(*Equipment)(nil),        // 22: ruumble.store.v1.Equipment
 	(*ChannelEquipment)(nil), // 23: ruumble.store.v1.ChannelEquipment
 	(*ImportEquipment)(nil),  // 24: ruumble.store.v1.ImportEquipment
+	(*TaskAsk)(nil),          // 25: ruumble.store.v1.TaskAsk
+	(*TaskAct)(nil),          // 26: ruumble.store.v1.TaskAct
+	(*TaskThank)(nil),        // 27: ruumble.store.v1.TaskThank
+	(*TaskClear)(nil),        // 28: ruumble.store.v1.TaskClear
+	(*TaskPrune)(nil),        // 29: ruumble.store.v1.TaskPrune
+	(*TaskMarkReminded)(nil), // 30: ruumble.store.v1.TaskMarkReminded
+	(*TaskImport)(nil),       // 31: ruumble.store.v1.TaskImport
+	(*v1.TaskRequest)(nil),   // 32: ruumble.foundation.v1.TaskRequest
+	(v1.TaskAction)(0),       // 33: ruumble.foundation.v1.TaskAction
+	(*v1.Person)(nil),        // 34: ruumble.foundation.v1.Person
+	(v1.ThanksMotif)(0),      // 35: ruumble.foundation.v1.ThanksMotif
 }
 var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	1,  // 0: ruumble.store.v1.Command.actor:type_name -> ruumble.store.v1.Actor
@@ -2183,24 +2707,38 @@ var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	20, // 13: ruumble.store.v1.Command.prune_statuses:type_name -> ruumble.store.v1.PruneStatuses
 	21, // 14: ruumble.store.v1.Command.set_equipment:type_name -> ruumble.store.v1.SetEquipment
 	24, // 15: ruumble.store.v1.Command.import_equipment:type_name -> ruumble.store.v1.ImportEquipment
-	3,  // 16: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
-	4,  // 17: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 18: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
-	11, // 19: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
-	11, // 20: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
-	15, // 21: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
-	16, // 22: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
-	11, // 23: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
-	4,  // 24: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 25: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
-	22, // 26: ruumble.store.v1.SetEquipment.equipment:type_name -> ruumble.store.v1.Equipment
-	22, // 27: ruumble.store.v1.ChannelEquipment.equipment:type_name -> ruumble.store.v1.Equipment
-	23, // 28: ruumble.store.v1.ImportEquipment.channels:type_name -> ruumble.store.v1.ChannelEquipment
-	29, // [29:29] is the sub-list for method output_type
-	29, // [29:29] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	25, // 16: ruumble.store.v1.Command.task_ask:type_name -> ruumble.store.v1.TaskAsk
+	26, // 17: ruumble.store.v1.Command.task_act:type_name -> ruumble.store.v1.TaskAct
+	27, // 18: ruumble.store.v1.Command.task_thank:type_name -> ruumble.store.v1.TaskThank
+	28, // 19: ruumble.store.v1.Command.task_clear:type_name -> ruumble.store.v1.TaskClear
+	29, // 20: ruumble.store.v1.Command.task_prune:type_name -> ruumble.store.v1.TaskPrune
+	30, // 21: ruumble.store.v1.Command.task_mark_reminded:type_name -> ruumble.store.v1.TaskMarkReminded
+	31, // 22: ruumble.store.v1.Command.task_import:type_name -> ruumble.store.v1.TaskImport
+	3,  // 23: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
+	4,  // 24: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 25: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
+	11, // 26: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
+	11, // 27: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
+	15, // 28: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
+	16, // 29: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
+	11, // 30: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
+	4,  // 31: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 32: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
+	32, // 33: ruumble.store.v1.Result.task_request:type_name -> ruumble.foundation.v1.TaskRequest
+	22, // 34: ruumble.store.v1.SetEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	22, // 35: ruumble.store.v1.ChannelEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	23, // 36: ruumble.store.v1.ImportEquipment.channels:type_name -> ruumble.store.v1.ChannelEquipment
+	32, // 37: ruumble.store.v1.TaskAsk.request:type_name -> ruumble.foundation.v1.TaskRequest
+	33, // 38: ruumble.store.v1.TaskAct.action:type_name -> ruumble.foundation.v1.TaskAction
+	34, // 39: ruumble.store.v1.TaskAct.actor:type_name -> ruumble.foundation.v1.Person
+	34, // 40: ruumble.store.v1.TaskThank.actor:type_name -> ruumble.foundation.v1.Person
+	35, // 41: ruumble.store.v1.TaskThank.motif:type_name -> ruumble.foundation.v1.ThanksMotif
+	32, // 42: ruumble.store.v1.TaskImport.requests:type_name -> ruumble.foundation.v1.TaskRequest
+	43, // [43:43] is the sub-list for method output_type
+	43, // [43:43] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_store_v1_store_proto_init() }
@@ -2224,6 +2762,13 @@ func file_ruumble_store_v1_store_proto_init() {
 		(*Command_PruneStatuses)(nil),
 		(*Command_SetEquipment)(nil),
 		(*Command_ImportEquipment)(nil),
+		(*Command_TaskAsk)(nil),
+		(*Command_TaskAct)(nil),
+		(*Command_TaskThank)(nil),
+		(*Command_TaskClear)(nil),
+		(*Command_TaskPrune)(nil),
+		(*Command_TaskMarkReminded)(nil),
+		(*Command_TaskImport)(nil),
 	}
 	file_ruumble_store_v1_store_proto_msgTypes[2].OneofWrappers = []any{}
 	file_ruumble_store_v1_store_proto_msgTypes[6].OneofWrappers = []any{}
@@ -2235,7 +2780,7 @@ func file_ruumble_store_v1_store_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_store_v1_store_proto_rawDesc), len(file_ruumble_store_v1_store_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

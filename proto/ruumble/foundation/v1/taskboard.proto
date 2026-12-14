@@ -4,6 +4,16 @@
 // The rules of the actions are the foundation's: commands go through Raft and the foundation decides. The web UI
 // keeps the same rules in TypeScript (applyTaskAction) to show the right buttons; spec/rules/taskboard.json holds the
 // cases both must pass.
+//
+// Reading: the Watch snapshot carries every request (ADR-0038); the service builds the board view and the floor
+// plan's summaries from it for each viewer, as it does with Enter. Every command that changes a request sends a
+// TaskEvent on the Watch; the service shows it to the web UIs and writes the lines into the Mumble logs (ADR-0031,
+// open question 3, decided 2026-12-14). The leader clears done requests after the channel's clear_days (open
+// question 4).
+//
+// Refusals: not_found (no such request, or no task board in that channel), permission_denied (this person may not:
+// not in the room to ask, no Enter, no Write to clear, or the rules), failed_precondition (not in this state, a board
+// with too many open requests, already reminded, already imported), invalid_argument (bad input).
 syntax = "proto3";
 
 package ruumble.foundation.v1;
@@ -12,15 +22,20 @@ import "ruumble/foundation/v1/board.proto";
 import "ruumble/foundation/v1/common.proto";
 
 service TaskBoardService {
-  // Reads, served by the local node; only channels the actor may enter.
-  rpc ListRequests(ListRequestsRequest) returns (ListRequestsResponse);
-  rpc Summaries(SummariesRequest) returns (SummariesResponse);
-  // Commands, applied through Raft. Asking needs the actor in the room; acting on a request needs Enter.
+  // Commands, applied through Raft, on channels with the task board switched on (EquipmentService). Asking needs the
+  // actor's session in that channel; acting and thanking need Enter on the request's channel.
   rpc Ask(AskRequest) returns (AskResponse);
   rpc Act(ActRequest) returns (ActResponse);
+  // The asker's thank-you card to the helper, once the request is done.
   rpc Thank(ThankRequest) returns (ThankResponse);
-  // Room care: removes every request of a channel; needs Write.
+  // Room care: removes every request of a room or floor; needs Write.
   rpc ClearRequests(ClearRequestsRequest) returns (ClearRequestsResponse);
+  // The service asks the asker whether a request is done when its helper has left: this marks it, so only one
+  // service asks. failed_precondition when it is marked already or no longer being helped. No actor.
+  rpc MarkReminded(MarkRemindedRequest) returns (MarkRemindedResponse);
+  // Once: takes over the service's taskboard.json (ADR-0038). failed_precondition when requests are stored already.
+  // No actor.
+  rpc ImportRequests(ImportRequestsRequest) returns (ImportRequestsResponse);
 }
 
 enum TaskState {
@@ -97,6 +112,8 @@ message TaskRequest {
   int64 done_at_unix_ms = 14;
   bool self_solved = 15;
   Thanks thanks = 16;
+  // The asker was asked whether it is done after the helper left (MarkReminded).
+  bool reminded = 17;
 }
 
 // What the floor plan shows of one channel's task board.
@@ -128,33 +145,15 @@ message TaskEvent {
   int64 at_unix_ms = 11;
 }
 
-message ListRequestsRequest {
-  Actor actor = 1;
-  uint32 channel_id = 2;
-}
-
-message ListRequestsResponse {
-  Position position = 1;
-  repeated TaskRequest requests = 2;
-}
-
-message SummariesRequest {
-  Actor actor = 1;
-}
-
-message SummariesResponse {
-  Position position = 1;
-  repeated TaskBoardSummary summaries = 2;
-}
-
 message AskRequest {
   Actor actor = 1;
   uint32 channel_id = 2;
+  // Made one line with single spaces; 1 to 280 characters after that.
   string text = 3;
   string until = 4;
   bool talk = 5;
   bool look = 6;
-  // Certificate hash of the person asked in particular, if any.
+  // Certificate hash of the person asked in particular, if any: someone connected, not the asker.
   string target_cert_hash = 7;
 }
 
@@ -178,6 +177,7 @@ message ThankRequest {
   Actor actor = 1;
   string request_id = 2;
   ThanksMotif motif = 3;
+  // Made one line; at most 140 characters after that.
   string text = 4;
 }
 
@@ -194,4 +194,21 @@ message ClearRequestsRequest {
 message ClearRequestsResponse {
   Position position = 1;
   uint32 removed = 2;
+}
+
+message MarkRemindedRequest {
+  string request_id = 1;
+}
+
+message MarkRemindedResponse {
+  Position position = 1;
+}
+
+message ImportRequestsRequest {
+  repeated TaskRequest requests = 1;
+}
+
+message ImportRequestsResponse {
+  Position position = 1;
+  uint32 imported = 2;
 }

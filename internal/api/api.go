@@ -1,5 +1,5 @@
 // Package api is the foundation API the service talks to (ADR-0031): ConnectRPC over a Unix socket on the node.
-// So far it serves LiveService.Watch, the service's shared stream of the live state, StatusService and EquipmentService (ADR-0038).
+// So far it serves LiveService.Watch, the service's shared stream of the live state, StatusService, EquipmentService and TaskBoardService (ADR-0038).
 package api
 
 import (
@@ -74,6 +74,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle(foundationv1connect.NewLiveServiceHandler(&live{s}))
 	mux.Handle(foundationv1connect.NewStatusServiceHandler(&status{s}))
 	mux.Handle(foundationv1connect.NewEquipmentServiceHandler(&equipment{s}))
+	mux.Handle(foundationv1connect.NewTaskBoardServiceHandler(&tasks{s}))
 	return mux
 }
 
@@ -152,6 +153,15 @@ func (l *live) Watch(ctx context.Context, req *connect.Request[foundationv1.Watc
 	cfg := l.s.cfg
 	changes, stop := cfg.Live.LiveChanges()
 	defer stop()
+	// Task board events go out as they happen, ahead of the snapshot that holds their change.
+	var events <-chan *foundationv1.TaskEvent
+	if ev, ok := cfg.Live.(interface {
+		TaskEvents() (<-chan *foundationv1.TaskEvent, func())
+	}); ok {
+		var stopEvents func()
+		events, stopEvents = ev.TaskEvents()
+		defer stopEvents()
+	}
 	refresh := time.NewTicker(cfg.Refresh)
 	defer refresh.Stop()
 	var last *foundationv1.Snapshot
@@ -170,6 +180,11 @@ func (l *live) Watch(ctx context.Context, req *connect.Request[foundationv1.Watc
 		case <-ctx.Done():
 			return nil
 		case <-refresh.C:
+			continue
+		case e := <-events:
+			if err := stream.Send(&foundationv1.WatchResponse{Position: l.s.position(), Event: &foundationv1.WatchResponse_TaskEvent{TaskEvent: e}}); err != nil {
+				return err
+			}
 			continue
 		case <-changes:
 		}

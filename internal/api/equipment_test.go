@@ -16,14 +16,46 @@ import (
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
 )
 
-// fakeSessions: session 7 is anna's, with Write on the channels in write.
+// fakeSessions: who is connected where (session → person), and what they may.
 type fakeSessions struct {
-	st    *store.Store
-	write map[uint32]bool
+	st     *store.Store
+	people map[uint32]fakeSession
+}
+
+type fakeSession struct {
+	hash, name string
+	channel    uint32
+	write      map[uint32]bool
+	noEnter    map[uint32]bool
+}
+
+func (f *fakeSessions) of(hash string, session uint32) (fakeSession, bool) {
+	p, ok := f.people[session]
+	return p, ok && p.hash == hash
 }
 
 func (f *fakeSessions) SessionWrite(hash string, session, channel uint32) bool {
-	return hash == anna.CertHash && session == 7 && f.write[channel]
+	p, ok := f.of(hash, session)
+	return ok && p.write[channel]
+}
+
+func (f *fakeSessions) SessionEnter(hash string, session, channel uint32) bool {
+	p, ok := f.of(hash, session)
+	return ok && !p.noEnter[channel]
+}
+
+func (f *fakeSessions) SessionAt(hash string, session uint32) (uint32, string, bool) {
+	p, ok := f.of(hash, session)
+	return p.channel, p.name, ok
+}
+
+func (f *fakeSessions) Connected(hash string) (string, bool) {
+	for _, p := range f.people {
+		if p.hash == hash {
+			return p.name, true
+		}
+	}
+	return "", false
 }
 
 func (f *fakeSessions) Channels() map[uint32]store.Channel {
@@ -48,7 +80,7 @@ func equipmentClient(t *testing.T) (foundationv1connect.EquipmentServiceClient, 
 			t.Fatal(err)
 		}
 	}
-	sessions := &fakeSessions{st: st, write: map[uint32]bool{2: true}}
+	sessions := &fakeSessions{st: st, people: map[uint32]fakeSession{7: {hash: anna.CertHash, name: "anna", channel: 2, write: map[uint32]bool{2: true}}}}
 	hc := dial(t, Config{Live: &fakeLive{snap: &foundationv1.Snapshot{}}, State: local, Sessions: sessions})
 	return foundationv1connect.NewEquipmentServiceClient(hc, "http://foundation"), sessions
 }

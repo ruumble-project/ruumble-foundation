@@ -20,6 +20,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	_ "modernc.org/sqlite"
 
+	foundationv1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1"
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 )
 
@@ -62,6 +63,9 @@ type Change struct {
 	Statuses bool
 	// Equipment says a channel's equipment changed (or went with its channel).
 	Equipment bool
+	// Tasks says task board requests changed; TaskEvents is what happened, for the Watch.
+	Tasks      bool
+	TaskEvents []*foundationv1.TaskEvent
 }
 
 // Store is one node's store.
@@ -108,7 +112,7 @@ func (s *Store) open() error {
 		return err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema + statusesSchema + equipmentSchema); err != nil {
+	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema + statusesSchema + equipmentSchema + tasksSchema); err != nil {
 		db.Close()
 		return fmt.Errorf("store %s: %w", s.path, err)
 	}
@@ -178,11 +182,16 @@ func (s *Store) release() {
 }
 
 // errRefused is a command the store does not carry out; the result says why, the log index is still consumed.
-type errRefused struct{ msg string }
+type errRefused struct{ msg, code string }
 
 func (e errRefused) Error() string { return e.msg }
 
-func refuse(format string, a ...any) error { return errRefused{fmt.Sprintf(format, a...)} }
+func refuse(format string, a ...any) error { return errRefused{msg: fmt.Sprintf(format, a...)} }
+
+// refuseCode is a refusal with a code the API passes on (task board: not-found, forbidden, invalid).
+func refuseCode(code, format string, a ...any) error {
+	return errRefused{msg: fmt.Sprintf(format, a...), code: code}
+}
 
 // Apply applies the entry at index. An entry at or below the stored index is skipped and returns nil. A command the
 // store refuses (an unknown parent, a name taken) is recorded as applied and returns its reason in the result; any
@@ -231,7 +240,7 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 			s.mu.Unlock()
 			return nil, err
 		}
-		res, change, err = &storev1.Result{Error: refused.msg}, Change{}, nil
+		res, change, err = &storev1.Result{Error: refused.msg, Code: refused.code}, Change{}, nil
 	}
 	if err == nil {
 		_, err = tx.Exec(`UPDATE meta SET value = ? WHERE key = 'applied_index'`, index)
@@ -256,7 +265,7 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 	s.mu.Unlock()
 	// The node hears of the change before anyone waiting for this entry goes on, so a command's caller finds its
 	// effect already in place.
-	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Statuses || change.Equipment || change.Reset) {
+	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Statuses || change.Equipment || change.Tasks || change.Reset) {
 		watch(change)
 	}
 	s.mu.Lock()
@@ -297,6 +306,20 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return setEquipment(tx, c.SetEquipment)
 	case *storev1.Command_ImportEquipment:
 		return importEquipment(tx, c.ImportEquipment)
+	case *storev1.Command_TaskAsk:
+		return taskAsk(tx, cmd, c.TaskAsk)
+	case *storev1.Command_TaskAct:
+		return taskAct(tx, cmd, c.TaskAct)
+	case *storev1.Command_TaskThank:
+		return taskThank(tx, cmd, c.TaskThank)
+	case *storev1.Command_TaskClear:
+		return taskClear(tx, c.TaskClear)
+	case *storev1.Command_TaskPrune:
+		return taskPrune(tx, cmd)
+	case *storev1.Command_TaskMarkReminded:
+		return taskMarkReminded(tx, c.TaskMarkReminded)
+	case *storev1.Command_TaskImport:
+		return taskImport(tx, c.TaskImport)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)
@@ -514,6 +537,11 @@ func removeChannel(tx *sql.Tx, c *storev1.RemoveChannel) (*storev1.Result, Chang
 			return nil, Change{}, err
 		} else if n, _ := res.RowsAffected(); n > 0 {
 			change.Equipment = true
+		}
+		if res, err := tx.Exec(`DELETE FROM tasks WHERE channel_id = ?`, id); err != nil {
+			return nil, Change{}, err
+		} else if n, _ := res.RowsAffected(); n > 0 {
+			change.Tasks = true
 		}
 		if err := forgetChannel(tx, id); err != nil {
 			return nil, Change{}, err
