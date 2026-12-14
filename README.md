@@ -78,7 +78,8 @@ The socket is readable and writable for the owner and the group only: whoever ca
 far it serves `LiveService.Watch`, the service's shared stream of the live state: a snapshot with every channel and
 everyone on every node with their permissions and statuses, and a new one after every change (ADR-0038); and
 `StatusService` (get, set, clear a person's status; the commands go through Raft, the leader forgets people without a
-status after 90 days).
+status after 90 days); and `EquipmentService` (rooms' and floors' equipment; setting it needs Mumble's Write on the
+channel, which the node checks for the session named as actor; a one-time import of the service's `equipment.json`).
 
 ## Taking over a Murmur server
 

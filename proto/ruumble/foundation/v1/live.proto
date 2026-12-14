@@ -5,6 +5,7 @@ syntax = "proto3";
 package ruumble.foundation.v1;
 
 import "ruumble/foundation/v1/common.proto";
+import "ruumble/foundation/v1/equipment.proto";
 import "ruumble/foundation/v1/status.proto";
 import "ruumble/foundation/v1/taskboard.proto";
 
@@ -29,8 +30,9 @@ message WatchResponse {
     Delivery delivery = 5;
     // To everyone who may enter the channel, the actor included (ADR-0033 in the server).
     TaskEvent task_event = 6;
-    EquipmentChanged equipment_changed = 7;
   }
+  // 7 was EquipmentChanged: the snapshot carries the equipment (ADR-0038).
+  reserved 7;
 }
 
 // The whole live state. Sent first and again after every change, coalesced (ADR-0038).
@@ -39,6 +41,8 @@ message Snapshot {
   repeated Channel channels = 2;
   // Everyone connected to any node of the cluster.
   repeated User users = 3;
+  // Every channel whose equipment differs from the defaults (EquipmentService).
+  repeated ChannelEquipment equipment = 4;
 }
 
 message ServerInfo {
@@ -103,11 +107,6 @@ message Permissions {
 
 // Something on the board of this room changed; content is fetched with BoardService.ListPosts.
 message BoardChanged {
-  uint32 channel_id = 1;
-}
-
-// The equipment of a channel changed; read it with EquipmentService.ListEquipment.
-message EquipmentChanged {
   uint32 channel_id = 1;
 }
 

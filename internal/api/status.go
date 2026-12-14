@@ -19,6 +19,14 @@ type State interface {
 	// Propose applies cmd through Raft (or the store directly on a node alone) and returns once it is applied here.
 	Propose(ctx context.Context, cmd *storev1.Command) (*storev1.Result, error)
 	StatusOf(certHash string) (store.StatusEntry, error)
+	Equipment() (map[uint32]store.Equipment, error)
+}
+
+// Sessions is what the API asks the voice server about connected people, for commands that need a permission.
+type Sessions interface {
+	// SessionWrite: session is the person's, connected to some node, with Write on channel.
+	SessionWrite(certHash string, session, channel uint32) bool
+	Channels() map[uint32]store.Channel
 }
 
 // actorHash is the actor's certificate hash, which every person-bound request needs: 40 hex digits.

@@ -1,0 +1,71 @@
+// Room equipment (ADR-0033 in the server), owned by the foundation since ADR-0031. Draft: derived from
+// server/bridge/src/equipment.ts and protocol/src/taskboard.ts (Equipment). Only channels that differ from the
+// defaults are stored. Values outside the lists below are invalid_argument.
+syntax = "proto3";
+
+package ruumble.foundation.v1;
+
+import "ruumble/foundation/v1/common.proto";
+
+service EquipmentService {
+  // Read, served by the local node: the equipment of every channel that differs from the defaults. The Watch
+  // snapshot carries the same.
+  rpc ListEquipment(ListEquipmentRequest) returns (ListEquipmentResponse);
+  // Command, applied through Raft. The channel is a floor (a child of the root) or a room (a channel that is not
+  // temporary, below a floor); the actor is connected and has Mumble's Write permission on that channel:
+  // permission_denied otherwise, not_found for a channel that is neither.
+  rpc SetEquipment(SetEquipmentRequest) returns (SetEquipmentResponse);
+  // Command, applied through Raft, once: takes over the service's equipment.json (ADR-0038). Without an actor (the
+  // socket is the trust boundary); refused with failed_precondition when equipment is stored already. Channels that
+  // no longer exist and entries equal to the defaults are skipped.
+  rpc ImportEquipment(ImportEquipmentRequest) returns (ImportEquipmentResponse);
+}
+
+// What a room or corridor has besides its people. Defaults: binders on, task board off, wave after 30 minutes,
+// clear done requests after 7 days.
+message Equipment {
+  // The binders with the Mumble description; off hides them even when there is a description.
+  bool binders = 1;
+  bool taskboard = 2;
+  // The task board's flag waves when a request waits this long: 15, 30, 60, 120 or 240.
+  uint32 wave_minutes = 3;
+  // Done requests are cleared after this many days: 1, 3, 7, 14 or 30.
+  uint32 clear_days = 4;
+}
+
+message ChannelEquipment {
+  uint32 channel_id = 1;
+  Equipment equipment = 2;
+}
+
+message ListEquipmentRequest {
+  Actor actor = 1;
+}
+
+message ListEquipmentResponse {
+  Position position = 1;
+  repeated ChannelEquipment channels = 2;
+}
+
+message SetEquipmentRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+  // Set to the defaults to remove the channel's entry.
+  Equipment equipment = 3;
+}
+
+message SetEquipmentResponse {
+  Position position = 1;
+  // The channel's equipment after the command.
+  Equipment equipment = 2;
+}
+
+message ImportEquipmentRequest {
+  repeated ChannelEquipment channels = 1;
+}
+
+message ImportEquipmentResponse {
+  Position position = 1;
+  // How many channels were taken over.
+  uint32 imported = 2;
+}

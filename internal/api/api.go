@@ -1,5 +1,5 @@
 // Package api is the foundation API the service talks to (ADR-0031): ConnectRPC over a Unix socket on the node.
-// So far it serves LiveService.Watch, the service's shared stream of the live state, and StatusService (ADR-0038).
+// So far it serves LiveService.Watch, the service's shared stream of the live state, StatusService and EquipmentService (ADR-0038).
 package api
 
 import (
@@ -31,6 +31,8 @@ type Config struct {
 	Live Live
 	// State takes the commands and answers the reads of the stored state; nil: only Watch is served.
 	State State
+	// Sessions answers who is connected with which permissions; needed by commands that check one.
+	Sessions Sessions
 	// Now is the clock reads compare expiry times with; time.Now when nil.
 	Now func() time.Time
 	// Term is the Raft term, nil on a node without Raft.
@@ -71,6 +73,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(foundationv1connect.NewLiveServiceHandler(&live{s}))
 	mux.Handle(foundationv1connect.NewStatusServiceHandler(&status{s}))
+	mux.Handle(foundationv1connect.NewEquipmentServiceHandler(&equipment{s}))
 	return mux
 }
 

@@ -117,3 +117,27 @@ func TestLiveStatusAndItsExpiry(t *testing.T) {
 		t.Errorf("after expiry %v, %v", liveUser(s.Live(), sa).Status, time.Since(start))
 	}
 }
+
+// Equipment comes with the snapshot, and SessionWrite answers the API's permission check from the live state.
+func TestLiveEquipmentAndSessionWrite(t *testing.T) {
+	s, addr := start(t)
+	a, sa := join(t, addr, "admin", adminCert(t))
+	_, sb := join(t, addr, "bob")
+	createAs(a, 0, "Floor")
+	a.channelState("Floor", 0)
+	cmd := &storev1.Command{Command: &storev1.Command_SetEquipment{SetEquipment: &storev1.SetEquipment{ChannelId: 1,
+		Equipment: &storev1.Equipment{Taskboard: true, WaveMinutes: 15, ClearDays: 1}}}}
+	if res, err := s.cfg.State.Propose(context.Background(), cmd); err != nil || res.Error != "" {
+		t.Fatal(res, err)
+	}
+	snap := liveUntil(t, s, func(snap *foundationv1.Snapshot) bool { return len(snap.Equipment) == 1 })
+	if e := snap.Equipment[0]; e.ChannelId != 1 || !e.Equipment.Taskboard || e.Equipment.Binders || e.Equipment.WaveMinutes != 15 {
+		t.Errorf("equipment %v", e)
+	}
+	if !s.SessionWrite(adminHash(t), sa, 1) {
+		t.Error("the admin has Write")
+	}
+	if s.SessionWrite(adminHash(t), sb, 1) || s.SessionWrite("", sb, 1) {
+		t.Error("bob's session is not the admin's, and bob has no Write")
+	}
+}

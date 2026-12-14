@@ -58,3 +58,7 @@ func (l *Local) Statuses() (map[string]store.Status, error)   { return l.Store.S
 func (l *Local) StatusOf(h string) (store.StatusEntry, error) { return l.Store.StatusOf(h) }
 func (n *Node) Statuses() (map[string]store.Status, error)    { return n.store.Statuses() }
 func (n *Node) StatusOf(h string) (store.StatusEntry, error)  { return n.store.StatusOf(h) }
+
+// Equipment reads the rooms' and floors' equipment from the store (ADR-0038).
+func (l *Local) Equipment() (map[uint32]store.Equipment, error) { return l.Store.Equipment() }
+func (n *Node) Equipment() (map[uint32]store.Equipment, error)  { return n.store.Equipment() }

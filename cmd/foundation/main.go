@@ -225,7 +225,7 @@ func serve() error {
 		return nil
 	}
 	if *apiSocket != "" {
-		acfg := api.Config{Live: srv, State: cfg.State.(api.State), Applied: st.Applied, Version: build(), Log: log}
+		acfg := api.Config{Live: srv, State: cfg.State.(api.State), Sessions: srv, Applied: st.Applied, Version: build(), Log: log}
 		if raftNode != nil {
 			acfg.Term = raftNode.Term
 		}

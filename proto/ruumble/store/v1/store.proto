@@ -25,6 +25,8 @@ message Command {
     SetStatus set_status = 60;
     ClearStatus clear_status = 61;
     PruneStatuses prune_statuses = 62;
+    SetEquipment set_equipment = 70;
+    ImportEquipment import_equipment = 71;
   }
 }
 
@@ -182,6 +184,8 @@ message Result {
   uint32 user_id = 3;
   // Entries a housekeeping command removed.
   uint32 removed = 4;
+  // Entries an import took over.
+  uint32 imported = 5;
 }
 
 // Sets the actor's status (ADR-0018 in the server). The text is already one line with single spaces; the node that
@@ -198,3 +202,27 @@ message ClearStatus {}
 // Forgets people without a status (none, or expired) whose entry has not changed for 90 days before
 // proposed_at_unix_ms. Proposed by the leader every hour.
 message PruneStatuses {}
+
+// A room's or floor's equipment (server ADR-0033). The node that took the request checked the actor's Write
+// permission on the channel; applying checks that the channel is a floor or a room and the values.
+message SetEquipment {
+  uint32 channel_id = 1;
+  Equipment equipment = 2;
+}
+
+message Equipment {
+  bool binders = 1;
+  bool taskboard = 2;
+  uint32 wave_minutes = 3;
+  uint32 clear_days = 4;
+}
+
+message ChannelEquipment {
+  uint32 channel_id = 1;
+  Equipment equipment = 2;
+}
+
+// The service's equipment.json, once, into a store without equipment (ADR-0038).
+message ImportEquipment {
+  repeated ChannelEquipment channels = 1;
+}

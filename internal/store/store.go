@@ -60,6 +60,8 @@ type Change struct {
 	ACL bool
 	// Statuses says a status was set or cleared.
 	Statuses bool
+	// Equipment says a channel's equipment changed (or went with its channel).
+	Equipment bool
 }
 
 // Store is one node's store.
@@ -106,7 +108,7 @@ func (s *Store) open() error {
 		return err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema + statusesSchema); err != nil {
+	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema + statusesSchema + equipmentSchema); err != nil {
 		db.Close()
 		return fmt.Errorf("store %s: %w", s.path, err)
 	}
@@ -254,7 +256,7 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 	s.mu.Unlock()
 	// The node hears of the change before anyone waiting for this entry goes on, so a command's caller finds its
 	// effect already in place.
-	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Statuses || change.Reset) {
+	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Statuses || change.Equipment || change.Reset) {
 		watch(change)
 	}
 	s.mu.Lock()
@@ -291,6 +293,10 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return clearStatus(tx, cmd)
 	case *storev1.Command_PruneStatuses:
 		return pruneStatuses(tx, cmd)
+	case *storev1.Command_SetEquipment:
+		return setEquipment(tx, c.SetEquipment)
+	case *storev1.Command_ImportEquipment:
+		return importEquipment(tx, c.ImportEquipment)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)
@@ -503,6 +509,11 @@ func removeChannel(tx *sql.Tx, c *storev1.RemoveChannel) (*storev1.Result, Chang
 		}
 		if _, err := tx.Exec(`DELETE FROM channels WHERE id = ?`, id); err != nil {
 			return nil, Change{}, err
+		}
+		if res, err := tx.Exec(`DELETE FROM equipment WHERE channel_id = ?`, id); err != nil {
+			return nil, Change{}, err
+		} else if n, _ := res.RowsAffected(); n > 0 {
+			change.Equipment = true
 		}
 		if err := forgetChannel(tx, id); err != nil {
 			return nil, Change{}, err

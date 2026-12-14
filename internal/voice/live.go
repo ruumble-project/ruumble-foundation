@@ -108,7 +108,56 @@ func (s *Server) Live() *foundationv1.Snapshot {
 		snap.Users = append(snap.Users, lu)
 	}
 	sort.Slice(snap.Users, func(i, j int) bool { return snap.Users[i].Session < snap.Users[j].Session })
+	for _, id := range ids {
+		if e, ok := s.equipment[id]; ok {
+			snap.Equipment = append(snap.Equipment, &foundationv1.ChannelEquipment{ChannelId: id, Equipment: EquipmentProto(e)})
+		}
+	}
 	return snap
+}
+
+// EquipmentProto is e as the API has it.
+func EquipmentProto(e store.Equipment) *foundationv1.Equipment {
+	return &foundationv1.Equipment{Binders: e.Binders, Taskboard: e.Taskboard, WaveMinutes: e.WaveMinutes, ClearDays: e.ClearDays}
+}
+
+// loadEquipment reads the equipment from the store. Called with s.mu held, or before the server runs.
+func (s *Server) loadEquipment() {
+	if s.cfg.State == nil {
+		return
+	}
+	e, err := s.cfg.State.Equipment()
+	if err != nil {
+		s.log.Error("reading equipment", "err", err)
+		return
+	}
+	s.equipment = e
+	s.liveChanged()
+}
+
+// SessionWrite says whether session belongs to the person with certHash, connected to any node of the cluster,
+// and has Mumble's Write permission on channel: what the API checks before a command that needs it (ADR-0031).
+func (s *Server) SessionWrite(certHash string, session, channel uint32) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var hash string
+	if u := s.users[session]; u != nil {
+		hash = u.certHash
+	} else if r := s.remote[session]; r != nil {
+		hash = r.s.CertHash
+	}
+	return hash != "" && hash == certHash && s.sessionPerms(session, channel)&acl.Write != 0
+}
+
+// Channels is the channel tree as the node knows it, for the API's checks.
+func (s *Server) Channels() map[uint32]store.Channel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[uint32]store.Channel, len(s.channels))
+	for id, c := range s.channels {
+		out[id] = c
+	}
+	return out
 }
 
 // loadStatuses reads the statuses from the store and wakes the watchers again when the next one expires, so the

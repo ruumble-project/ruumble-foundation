@@ -47,6 +47,8 @@ type Command struct {
 	//	*Command_SetStatus
 	//	*Command_ClearStatus
 	//	*Command_PruneStatuses
+	//	*Command_SetEquipment
+	//	*Command_ImportEquipment
 	Command       isCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -227,6 +229,24 @@ func (x *Command) GetPruneStatuses() *PruneStatuses {
 	return nil
 }
 
+func (x *Command) GetSetEquipment() *SetEquipment {
+	if x != nil {
+		if x, ok := x.Command.(*Command_SetEquipment); ok {
+			return x.SetEquipment
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetImportEquipment() *ImportEquipment {
+	if x != nil {
+		if x, ok := x.Command.(*Command_ImportEquipment); ok {
+			return x.ImportEquipment
+		}
+	}
+	return nil
+}
+
 type isCommand_Command interface {
 	isCommand_Command()
 }
@@ -283,6 +303,14 @@ type Command_PruneStatuses struct {
 	PruneStatuses *PruneStatuses `protobuf:"bytes,62,opt,name=prune_statuses,json=pruneStatuses,proto3,oneof"`
 }
 
+type Command_SetEquipment struct {
+	SetEquipment *SetEquipment `protobuf:"bytes,70,opt,name=set_equipment,json=setEquipment,proto3,oneof"`
+}
+
+type Command_ImportEquipment struct {
+	ImportEquipment *ImportEquipment `protobuf:"bytes,71,opt,name=import_equipment,json=importEquipment,proto3,oneof"`
+}
+
 func (*Command_CreateChannel) isCommand_Command() {}
 
 func (*Command_UpdateChannel) isCommand_Command() {}
@@ -308,6 +336,10 @@ func (*Command_SetStatus) isCommand_Command() {}
 func (*Command_ClearStatus) isCommand_Command() {}
 
 func (*Command_PruneStatuses) isCommand_Command() {}
+
+func (*Command_SetEquipment) isCommand_Command() {}
+
+func (*Command_ImportEquipment) isCommand_Command() {}
 
 // Who asked. Permission was checked by the node that took the request (ADR-0035: the -admins file until ACLs).
 type Actor struct {
@@ -1502,7 +1534,9 @@ type Result struct {
 	// A user the command registered.
 	UserId uint32 `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// Entries a housekeeping command removed.
-	Removed       uint32 `protobuf:"varint,4,opt,name=removed,proto3" json:"removed,omitempty"`
+	Removed uint32 `protobuf:"varint,4,opt,name=removed,proto3" json:"removed,omitempty"`
+	// Entries an import took over.
+	Imported      uint32 `protobuf:"varint,5,opt,name=imported,proto3" json:"imported,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1561,6 +1595,13 @@ func (x *Result) GetUserId() uint32 {
 func (x *Result) GetRemoved() uint32 {
 	if x != nil {
 		return x.Removed
+	}
+	return 0
+}
+
+func (x *Result) GetImported() uint32 {
+	if x != nil {
+		return x.Imported
 	}
 	return 0
 }
@@ -1695,11 +1736,230 @@ func (*PruneStatuses) Descriptor() ([]byte, []int) {
 	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{20}
 }
 
+// A room's or floor's equipment (server ADR-0033). The node that took the request checked the actor's Write
+// permission on the channel; applying checks that the channel is a floor or a room and the values.
+type SetEquipment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	Equipment     *Equipment             `protobuf:"bytes,2,opt,name=equipment,proto3" json:"equipment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetEquipment) Reset() {
+	*x = SetEquipment{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetEquipment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetEquipment) ProtoMessage() {}
+
+func (x *SetEquipment) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetEquipment.ProtoReflect.Descriptor instead.
+func (*SetEquipment) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SetEquipment) GetChannelId() uint32 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *SetEquipment) GetEquipment() *Equipment {
+	if x != nil {
+		return x.Equipment
+	}
+	return nil
+}
+
+type Equipment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Binders       bool                   `protobuf:"varint,1,opt,name=binders,proto3" json:"binders,omitempty"`
+	Taskboard     bool                   `protobuf:"varint,2,opt,name=taskboard,proto3" json:"taskboard,omitempty"`
+	WaveMinutes   uint32                 `protobuf:"varint,3,opt,name=wave_minutes,json=waveMinutes,proto3" json:"wave_minutes,omitempty"`
+	ClearDays     uint32                 `protobuf:"varint,4,opt,name=clear_days,json=clearDays,proto3" json:"clear_days,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Equipment) Reset() {
+	*x = Equipment{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Equipment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Equipment) ProtoMessage() {}
+
+func (x *Equipment) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Equipment.ProtoReflect.Descriptor instead.
+func (*Equipment) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *Equipment) GetBinders() bool {
+	if x != nil {
+		return x.Binders
+	}
+	return false
+}
+
+func (x *Equipment) GetTaskboard() bool {
+	if x != nil {
+		return x.Taskboard
+	}
+	return false
+}
+
+func (x *Equipment) GetWaveMinutes() uint32 {
+	if x != nil {
+		return x.WaveMinutes
+	}
+	return 0
+}
+
+func (x *Equipment) GetClearDays() uint32 {
+	if x != nil {
+		return x.ClearDays
+	}
+	return 0
+}
+
+type ChannelEquipment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	Equipment     *Equipment             `protobuf:"bytes,2,opt,name=equipment,proto3" json:"equipment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelEquipment) Reset() {
+	*x = ChannelEquipment{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelEquipment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelEquipment) ProtoMessage() {}
+
+func (x *ChannelEquipment) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelEquipment.ProtoReflect.Descriptor instead.
+func (*ChannelEquipment) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ChannelEquipment) GetChannelId() uint32 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *ChannelEquipment) GetEquipment() *Equipment {
+	if x != nil {
+		return x.Equipment
+	}
+	return nil
+}
+
+// The service's equipment.json, once, into a store without equipment (ADR-0038).
+type ImportEquipment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channels      []*ChannelEquipment    `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportEquipment) Reset() {
+	*x = ImportEquipment{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportEquipment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportEquipment) ProtoMessage() {}
+
+func (x *ImportEquipment) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportEquipment.ProtoReflect.Descriptor instead.
+func (*ImportEquipment) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ImportEquipment) GetChannels() []*ChannelEquipment {
+	if x != nil {
+		return x.Channels
+	}
+	return nil
+}
+
 var File_ruumble_store_v1_store_proto protoreflect.FileDescriptor
 
 const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
-	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\"\xea\a\n" +
+	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\"\x81\t\n" +
 	"\aCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12-\n" +
 	"\x13proposed_at_unix_ms\x18\x02 \x01(\x03R\x10proposedAtUnixMs\x12-\n" +
@@ -1719,7 +1979,9 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
 	"set_status\x18< \x01(\v2\x1b.ruumble.store.v1.SetStatusH\x00R\tsetStatus\x12B\n" +
 	"\fclear_status\x18= \x01(\v2\x1d.ruumble.store.v1.ClearStatusH\x00R\vclearStatus\x12H\n" +
-	"\x0eprune_statuses\x18> \x01(\v2\x1f.ruumble.store.v1.PruneStatusesH\x00R\rpruneStatusesB\t\n" +
+	"\x0eprune_statuses\x18> \x01(\v2\x1f.ruumble.store.v1.PruneStatusesH\x00R\rpruneStatuses\x12E\n" +
+	"\rset_equipment\x18F \x01(\v2\x1e.ruumble.store.v1.SetEquipmentH\x00R\fsetEquipment\x12N\n" +
+	"\x10import_equipment\x18G \x01(\v2!.ruumble.store.v1.ImportEquipmentH\x00R\x0fimportEquipmentB\t\n" +
 	"\acommand\"R\n" +
 	"\x05Actor\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x18\n" +
@@ -1830,20 +2092,37 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\tcert_hash\x18\x03 \x01(\tR\bcertHash\x12\x18\n" +
 	"\acomment\x18\x04 \x01(\tR\acomment\x12)\n" +
 	"\x11last_seen_unix_ms\x18\x05 \x01(\x03R\x0elastSeenUnixMs\x12!\n" +
-	"\flast_channel\x18\x06 \x01(\rR\vlastChannel\"p\n" +
+	"\flast_channel\x18\x06 \x01(\rR\vlastChannel\"\x8c\x01\n" +
 	"\x06Result\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x02 \x01(\rR\tchannelId\x12\x17\n" +
 	"\auser_id\x18\x03 \x01(\rR\x06userId\x12\x18\n" +
-	"\aremoved\x18\x04 \x01(\rR\aremoved\"J\n" +
+	"\aremoved\x18\x04 \x01(\rR\aremoved\x12\x1a\n" +
+	"\bimported\x18\x05 \x01(\rR\bimported\"J\n" +
 	"\tSetStatus\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1d\n" +
 	"\aminutes\x18\x02 \x01(\rH\x00R\aminutes\x88\x01\x01B\n" +
 	"\n" +
 	"\b_minutes\"\r\n" +
 	"\vClearStatus\"\x0f\n" +
-	"\rPruneStatusesB\xd0\x01\n" +
+	"\rPruneStatuses\"h\n" +
+	"\fSetEquipment\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\x129\n" +
+	"\tequipment\x18\x02 \x01(\v2\x1b.ruumble.store.v1.EquipmentR\tequipment\"\x85\x01\n" +
+	"\tEquipment\x12\x18\n" +
+	"\abinders\x18\x01 \x01(\bR\abinders\x12\x1c\n" +
+	"\ttaskboard\x18\x02 \x01(\bR\ttaskboard\x12!\n" +
+	"\fwave_minutes\x18\x03 \x01(\rR\vwaveMinutes\x12\x1d\n" +
+	"\n" +
+	"clear_days\x18\x04 \x01(\rR\tclearDays\"l\n" +
+	"\x10ChannelEquipment\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\x129\n" +
+	"\tequipment\x18\x02 \x01(\v2\x1b.ruumble.store.v1.EquipmentR\tequipment\"Q\n" +
+	"\x0fImportEquipment\x12>\n" +
+	"\bchannels\x18\x01 \x03(\v2\".ruumble.store.v1.ChannelEquipmentR\bchannelsB\xd0\x01\n" +
 	"\x14com.ruumble.store.v1B\n" +
 	"StoreProtoP\x01ZJgithub.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1;storev1\xa2\x02\x03RSX\xaa\x02\x10Ruumble.Store.V1\xca\x02\x10Ruumble\\Store\\V1\xe2\x02\x1cRuumble\\Store\\V1\\GPBMetadata\xea\x02\x12Ruumble::Store::V1b\x06proto3"
 
@@ -1859,29 +2138,33 @@ func file_ruumble_store_v1_store_proto_rawDescGZIP() []byte {
 	return file_ruumble_store_v1_store_proto_rawDescData
 }
 
-var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_ruumble_store_v1_store_proto_goTypes = []any{
-	(*Command)(nil),         // 0: ruumble.store.v1.Command
-	(*Actor)(nil),           // 1: ruumble.store.v1.Actor
-	(*CreateChannel)(nil),   // 2: ruumble.store.v1.CreateChannel
-	(*ACLEntry)(nil),        // 3: ruumble.store.v1.ACLEntry
-	(*ACLGroup)(nil),        // 4: ruumble.store.v1.ACLGroup
-	(*SetACL)(nil),          // 5: ruumble.store.v1.SetACL
-	(*UpdateChannel)(nil),   // 6: ruumble.store.v1.UpdateChannel
-	(*RemoveChannel)(nil),   // 7: ruumble.store.v1.RemoveChannel
-	(*RegisterUser)(nil),    // 8: ruumble.store.v1.RegisterUser
-	(*UpdateUser)(nil),      // 9: ruumble.store.v1.UpdateUser
-	(*UnregisterUser)(nil),  // 10: ruumble.store.v1.UnregisterUser
-	(*Ban)(nil),             // 11: ruumble.store.v1.Ban
-	(*SetBans)(nil),         // 12: ruumble.store.v1.SetBans
-	(*AddBan)(nil),          // 13: ruumble.store.v1.AddBan
-	(*ImportMurmur)(nil),    // 14: ruumble.store.v1.ImportMurmur
-	(*ImportedChannel)(nil), // 15: ruumble.store.v1.ImportedChannel
-	(*ImportedUser)(nil),    // 16: ruumble.store.v1.ImportedUser
-	(*Result)(nil),          // 17: ruumble.store.v1.Result
-	(*SetStatus)(nil),       // 18: ruumble.store.v1.SetStatus
-	(*ClearStatus)(nil),     // 19: ruumble.store.v1.ClearStatus
-	(*PruneStatuses)(nil),   // 20: ruumble.store.v1.PruneStatuses
+	(*Command)(nil),          // 0: ruumble.store.v1.Command
+	(*Actor)(nil),            // 1: ruumble.store.v1.Actor
+	(*CreateChannel)(nil),    // 2: ruumble.store.v1.CreateChannel
+	(*ACLEntry)(nil),         // 3: ruumble.store.v1.ACLEntry
+	(*ACLGroup)(nil),         // 4: ruumble.store.v1.ACLGroup
+	(*SetACL)(nil),           // 5: ruumble.store.v1.SetACL
+	(*UpdateChannel)(nil),    // 6: ruumble.store.v1.UpdateChannel
+	(*RemoveChannel)(nil),    // 7: ruumble.store.v1.RemoveChannel
+	(*RegisterUser)(nil),     // 8: ruumble.store.v1.RegisterUser
+	(*UpdateUser)(nil),       // 9: ruumble.store.v1.UpdateUser
+	(*UnregisterUser)(nil),   // 10: ruumble.store.v1.UnregisterUser
+	(*Ban)(nil),              // 11: ruumble.store.v1.Ban
+	(*SetBans)(nil),          // 12: ruumble.store.v1.SetBans
+	(*AddBan)(nil),           // 13: ruumble.store.v1.AddBan
+	(*ImportMurmur)(nil),     // 14: ruumble.store.v1.ImportMurmur
+	(*ImportedChannel)(nil),  // 15: ruumble.store.v1.ImportedChannel
+	(*ImportedUser)(nil),     // 16: ruumble.store.v1.ImportedUser
+	(*Result)(nil),           // 17: ruumble.store.v1.Result
+	(*SetStatus)(nil),        // 18: ruumble.store.v1.SetStatus
+	(*ClearStatus)(nil),      // 19: ruumble.store.v1.ClearStatus
+	(*PruneStatuses)(nil),    // 20: ruumble.store.v1.PruneStatuses
+	(*SetEquipment)(nil),     // 21: ruumble.store.v1.SetEquipment
+	(*Equipment)(nil),        // 22: ruumble.store.v1.Equipment
+	(*ChannelEquipment)(nil), // 23: ruumble.store.v1.ChannelEquipment
+	(*ImportEquipment)(nil),  // 24: ruumble.store.v1.ImportEquipment
 }
 var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	1,  // 0: ruumble.store.v1.Command.actor:type_name -> ruumble.store.v1.Actor
@@ -1898,21 +2181,26 @@ var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	18, // 11: ruumble.store.v1.Command.set_status:type_name -> ruumble.store.v1.SetStatus
 	19, // 12: ruumble.store.v1.Command.clear_status:type_name -> ruumble.store.v1.ClearStatus
 	20, // 13: ruumble.store.v1.Command.prune_statuses:type_name -> ruumble.store.v1.PruneStatuses
-	3,  // 14: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
-	4,  // 15: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 16: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
-	11, // 17: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
-	11, // 18: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
-	15, // 19: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
-	16, // 20: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
-	11, // 21: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
-	4,  // 22: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 23: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
-	24, // [24:24] is the sub-list for method output_type
-	24, // [24:24] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	21, // 14: ruumble.store.v1.Command.set_equipment:type_name -> ruumble.store.v1.SetEquipment
+	24, // 15: ruumble.store.v1.Command.import_equipment:type_name -> ruumble.store.v1.ImportEquipment
+	3,  // 16: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
+	4,  // 17: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 18: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
+	11, // 19: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
+	11, // 20: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
+	15, // 21: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
+	16, // 22: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
+	11, // 23: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
+	4,  // 24: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 25: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
+	22, // 26: ruumble.store.v1.SetEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	22, // 27: ruumble.store.v1.ChannelEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	23, // 28: ruumble.store.v1.ImportEquipment.channels:type_name -> ruumble.store.v1.ChannelEquipment
+	29, // [29:29] is the sub-list for method output_type
+	29, // [29:29] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_store_v1_store_proto_init() }
@@ -1934,6 +2222,8 @@ func file_ruumble_store_v1_store_proto_init() {
 		(*Command_SetStatus)(nil),
 		(*Command_ClearStatus)(nil),
 		(*Command_PruneStatuses)(nil),
+		(*Command_SetEquipment)(nil),
+		(*Command_ImportEquipment)(nil),
 	}
 	file_ruumble_store_v1_store_proto_msgTypes[2].OneofWrappers = []any{}
 	file_ruumble_store_v1_store_proto_msgTypes[6].OneofWrappers = []any{}
@@ -1945,7 +2235,7 @@ func file_ruumble_store_v1_store_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_store_v1_store_proto_rawDesc), len(file_ruumble_store_v1_store_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -28,6 +28,8 @@ type State interface {
 	Tree() (acl.Tree, error)
 	// Statuses set in Ruumble, by certificate hash, expired ones included (ADR-0038).
 	Statuses() (map[string]store.Status, error)
+	// Equipment of rooms and floors that differs from the defaults (ADR-0038).
+	Equipment() (map[uint32]store.Equipment, error)
 }
 
 // Mumble's permission bits, as spec/rules/mumble-acl.md Section 2 lists them.
@@ -174,6 +176,9 @@ func (s *Server) StoreChanged(ch store.Change) {
 	s.usersChanged(ch)
 	if ch.Statuses || ch.Reset {
 		s.loadStatuses()
+	}
+	if ch.Equipment || ch.Reset {
+		s.loadEquipment()
 	}
 	if !ch.Reset {
 		// Permissions follow every change: ACLs, groups, channels, registrations (Section 14). After a change to

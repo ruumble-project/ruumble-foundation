@@ -115,6 +115,8 @@ type Server struct {
 	// statuses set in Ruumble by certificate hash, expired ones included, and the timer for the next expiry (live.go).
 	statuses    map[string]store.Status
 	statusTimer *time.Timer
+	// equipment of rooms and floors that differs from the defaults (live.go).
+	equipment map[uint32]store.Equipment
 }
 
 // New makes a server; Serve starts it.
@@ -145,6 +147,7 @@ func New(cfg Config) *Server {
 	}
 	s.loadChannels()
 	s.loadStatuses()
+	s.loadEquipment()
 	return s
 }
 
