@@ -1,0 +1,47 @@
+// Building maintenance (server ADR-0016), owned by the foundation since ADR-0038. Draft. Only values that differ from
+// the defaults are stored, so a changed default still applies.
+syntax = "proto3";
+
+package ruumble.foundation.v1;
+
+import "ruumble/foundation/v1/common.proto";
+
+service MaintenanceService {
+  // Read: the settings in effect and the defaults.
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
+  // Command: needs Write on the root channel. invalid_argument outside the ranges below.
+  rpc SetSettings(SetSettingsRequest) returns (SetSettingsResponse);
+}
+
+message BuildingSettings {
+  // Posts are deleted after this many days: 1 to 3650; default 365.
+  uint32 retention_days = 1;
+  // Storage for files; when full, the oldest posts with files go first: 10 to 1048576; default 2048.
+  uint32 quota_mb = 2;
+  // Largest file: 1 to 100; default 10.
+  uint32 max_file_mb = 3;
+  // Data of removed rooms is kept this many days: 0 to 90; default 7.
+  uint32 grace_days = 4;
+  // A line in the Mumble log of the others in the room for a new post; default true.
+  bool notify_new_posts = 5;
+  // All tube mail transfers together in Mbit/s, 0 unlimited: 0 to 10000; default 16.
+  uint32 tube_mail_mbit = 6;
+}
+
+message GetSettingsRequest {}
+
+message GetSettingsResponse {
+  Position position = 1;
+  BuildingSettings settings = 2;
+  BuildingSettings defaults = 3;
+}
+
+message SetSettingsRequest {
+  Actor actor = 1;
+  BuildingSettings settings = 2;
+}
+
+message SetSettingsResponse {
+  Position position = 1;
+  BuildingSettings settings = 2;
+}

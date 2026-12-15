@@ -4,6 +4,7 @@ syntax = "proto3";
 
 package ruumble.foundation.v1;
 
+import "ruumble/foundation/v1/board.proto";
 import "ruumble/foundation/v1/common.proto";
 import "ruumble/foundation/v1/equipment.proto";
 import "ruumble/foundation/v1/status.proto";
@@ -25,7 +26,8 @@ message WatchResponse {
   Position position = 1;
   oneof event {
     Snapshot snapshot = 2;
-    BoardChanged board_changed = 3;
+    // Something happened on a board (BoardService); sent right after the command is applied.
+    BoardEvent board_event = 3;
     Talking talking = 4;
     Delivery delivery = 5;
     // Something happened on a task board; the service passes it on to everyone who may enter the channel, the
@@ -106,11 +108,6 @@ message Permissions {
   bool write_root = 3;
   // Channels where the person has Write, e.g. to remove other people's board posts (server ADR-0011).
   repeated uint32 write_granted = 4;
-}
-
-// Something on the board of this room changed; content is fetched with BoardService.ListPosts.
-message BoardChanged {
-  uint32 channel_id = 1;
 }
 
 message Talking {

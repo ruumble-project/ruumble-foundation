@@ -75,7 +75,7 @@ type WatchResponse struct {
 	// Types that are valid to be assigned to Event:
 	//
 	//	*WatchResponse_Snapshot
-	//	*WatchResponse_BoardChanged
+	//	*WatchResponse_BoardEvent
 	//	*WatchResponse_Talking
 	//	*WatchResponse_Delivery
 	//	*WatchResponse_TaskEvent
@@ -137,10 +137,10 @@ func (x *WatchResponse) GetSnapshot() *Snapshot {
 	return nil
 }
 
-func (x *WatchResponse) GetBoardChanged() *BoardChanged {
+func (x *WatchResponse) GetBoardEvent() *BoardEvent {
 	if x != nil {
-		if x, ok := x.Event.(*WatchResponse_BoardChanged); ok {
-			return x.BoardChanged
+		if x, ok := x.Event.(*WatchResponse_BoardEvent); ok {
+			return x.BoardEvent
 		}
 	}
 	return nil
@@ -181,8 +181,9 @@ type WatchResponse_Snapshot struct {
 	Snapshot *Snapshot `protobuf:"bytes,2,opt,name=snapshot,proto3,oneof"`
 }
 
-type WatchResponse_BoardChanged struct {
-	BoardChanged *BoardChanged `protobuf:"bytes,3,opt,name=board_changed,json=boardChanged,proto3,oneof"`
+type WatchResponse_BoardEvent struct {
+	// Something happened on a board (BoardService); sent right after the command is applied.
+	BoardEvent *BoardEvent `protobuf:"bytes,3,opt,name=board_event,json=boardEvent,proto3,oneof"`
 }
 
 type WatchResponse_Talking struct {
@@ -201,7 +202,7 @@ type WatchResponse_TaskEvent struct {
 
 func (*WatchResponse_Snapshot) isWatchResponse_Event() {}
 
-func (*WatchResponse_BoardChanged) isWatchResponse_Event() {}
+func (*WatchResponse_BoardEvent) isWatchResponse_Event() {}
 
 func (*WatchResponse_Talking) isWatchResponse_Event() {}
 
@@ -698,51 +699,6 @@ func (x *Permissions) GetWriteGranted() []uint32 {
 	return nil
 }
 
-// Something on the board of this room changed; content is fetched with BoardService.ListPosts.
-type BoardChanged struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BoardChanged) Reset() {
-	*x = BoardChanged{}
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BoardChanged) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BoardChanged) ProtoMessage() {}
-
-func (x *BoardChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BoardChanged.ProtoReflect.Descriptor instead.
-func (*BoardChanged) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *BoardChanged) GetChannelId() uint32 {
-	if x != nil {
-		return x.ChannelId
-	}
-	return 0
-}
-
 type Talking struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Session       uint32                 `protobuf:"varint,1,opt,name=session,proto3" json:"session,omitempty"`
@@ -753,7 +709,7 @@ type Talking struct {
 
 func (x *Talking) Reset() {
 	*x = Talking{}
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[8]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -765,7 +721,7 @@ func (x *Talking) String() string {
 func (*Talking) ProtoMessage() {}
 
 func (x *Talking) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[8]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -778,7 +734,7 @@ func (x *Talking) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Talking.ProtoReflect.Descriptor instead.
 func (*Talking) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{8}
+	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Talking) GetSession() uint32 {
@@ -811,7 +767,7 @@ type Delivery struct {
 
 func (x *Delivery) Reset() {
 	*x = Delivery{}
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[9]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -823,7 +779,7 @@ func (x *Delivery) String() string {
 func (*Delivery) ProtoMessage() {}
 
 func (x *Delivery) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[9]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -836,7 +792,7 @@ func (x *Delivery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Delivery.ProtoReflect.Descriptor instead.
 func (*Delivery) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{9}
+	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Delivery) GetId() string {
@@ -903,7 +859,7 @@ type DirectMessage struct {
 
 func (x *DirectMessage) Reset() {
 	*x = DirectMessage{}
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[10]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -915,7 +871,7 @@ func (x *DirectMessage) String() string {
 func (*DirectMessage) ProtoMessage() {}
 
 func (x *DirectMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[10]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -928,7 +884,7 @@ func (x *DirectMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DirectMessage.ProtoReflect.Descriptor instead.
 func (*DirectMessage) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{10}
+	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DirectMessage) GetText() string {
@@ -947,7 +903,7 @@ type Nudge struct {
 
 func (x *Nudge) Reset() {
 	*x = Nudge{}
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[11]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -959,7 +915,7 @@ func (x *Nudge) String() string {
 func (*Nudge) ProtoMessage() {}
 
 func (x *Nudge) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[11]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -972,7 +928,7 @@ func (x *Nudge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Nudge.ProtoReflect.Descriptor instead.
 func (*Nudge) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{11}
+	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Nudge) GetChannelId() uint32 {
@@ -998,7 +954,7 @@ type RelayRequest struct {
 
 func (x *RelayRequest) Reset() {
 	*x = RelayRequest{}
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[12]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1010,7 +966,7 @@ func (x *RelayRequest) String() string {
 func (*RelayRequest) ProtoMessage() {}
 
 func (x *RelayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[12]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1023,7 +979,7 @@ func (x *RelayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayRequest.ProtoReflect.Descriptor instead.
 func (*RelayRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{12}
+	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RelayRequest) GetActor() *Actor {
@@ -1091,7 +1047,7 @@ type RelayResponse struct {
 
 func (x *RelayResponse) Reset() {
 	*x = RelayResponse{}
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[13]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1103,7 +1059,7 @@ func (x *RelayResponse) String() string {
 func (*RelayResponse) ProtoMessage() {}
 
 func (x *RelayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[13]
+	mi := &file_ruumble_foundation_v1_live_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1116,7 +1072,7 @@ func (x *RelayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayResponse.ProtoReflect.Descriptor instead.
 func (*RelayResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{13}
+	return file_ruumble_foundation_v1_live_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RelayResponse) GetDelivered() bool {
@@ -1130,13 +1086,14 @@ var File_ruumble_foundation_v1_live_proto protoreflect.FileDescriptor
 
 const file_ruumble_foundation_v1_live_proto_rawDesc = "" +
 	"\n" +
-	" ruumble/foundation/v1/live.proto\x12\x15ruumble.foundation.v1\x1a\"ruumble/foundation/v1/common.proto\x1a%ruumble/foundation/v1/equipment.proto\x1a\"ruumble/foundation/v1/status.proto\x1a%ruumble/foundation/v1/taskboard.proto\"B\n" +
+	" ruumble/foundation/v1/live.proto\x12\x15ruumble.foundation.v1\x1a!ruumble/foundation/v1/board.proto\x1a\"ruumble/foundation/v1/common.proto\x1a%ruumble/foundation/v1/equipment.proto\x1a\"ruumble/foundation/v1/status.proto\x1a%ruumble/foundation/v1/taskboard.proto\"B\n" +
 	"\fWatchRequest\x122\n" +
-	"\x05actor\x18\x01 \x01(\v2\x1c.ruumble.foundation.v1.ActorR\x05actor\"\xa4\x03\n" +
+	"\x05actor\x18\x01 \x01(\v2\x1c.ruumble.foundation.v1.ActorR\x05actor\"\x9e\x03\n" +
 	"\rWatchResponse\x12;\n" +
 	"\bposition\x18\x01 \x01(\v2\x1f.ruumble.foundation.v1.PositionR\bposition\x12=\n" +
-	"\bsnapshot\x18\x02 \x01(\v2\x1f.ruumble.foundation.v1.SnapshotH\x00R\bsnapshot\x12J\n" +
-	"\rboard_changed\x18\x03 \x01(\v2#.ruumble.foundation.v1.BoardChangedH\x00R\fboardChanged\x12:\n" +
+	"\bsnapshot\x18\x02 \x01(\v2\x1f.ruumble.foundation.v1.SnapshotH\x00R\bsnapshot\x12D\n" +
+	"\vboard_event\x18\x03 \x01(\v2!.ruumble.foundation.v1.BoardEventH\x00R\n" +
+	"boardEvent\x12:\n" +
 	"\atalking\x18\x04 \x01(\v2\x1e.ruumble.foundation.v1.TalkingH\x00R\atalking\x12=\n" +
 	"\bdelivery\x18\x05 \x01(\v2\x1f.ruumble.foundation.v1.DeliveryH\x00R\bdelivery\x12A\n" +
 	"\n" +
@@ -1189,10 +1146,7 @@ const file_ruumble_foundation_v1_live_proto_rawDesc = "" +
 	"\rlisten_denied\x18\x02 \x03(\rR\flistenDenied\x12\x1d\n" +
 	"\n" +
 	"write_root\x18\x03 \x01(\bR\twriteRoot\x12#\n" +
-	"\rwrite_granted\x18\x04 \x03(\rR\fwriteGranted\"-\n" +
-	"\fBoardChanged\x12\x1d\n" +
-	"\n" +
-	"channel_id\x18\x01 \x01(\rR\tchannelId\"=\n" +
+	"\rwrite_granted\x18\x04 \x03(\rR\fwriteGranted\"=\n" +
 	"\aTalking\x12\x18\n" +
 	"\asession\x18\x01 \x01(\rR\asession\x12\x18\n" +
 	"\atalking\x18\x02 \x01(\bR\atalking\"\xcd\x01\n" +
@@ -1232,7 +1186,7 @@ func file_ruumble_foundation_v1_live_proto_rawDescGZIP() []byte {
 	return file_ruumble_foundation_v1_live_proto_rawDescData
 }
 
-var file_ruumble_foundation_v1_live_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_ruumble_foundation_v1_live_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_ruumble_foundation_v1_live_proto_goTypes = []any{
 	(*WatchRequest)(nil),     // 0: ruumble.foundation.v1.WatchRequest
 	(*WatchResponse)(nil),    // 1: ruumble.foundation.v1.WatchResponse
@@ -1241,27 +1195,27 @@ var file_ruumble_foundation_v1_live_proto_goTypes = []any{
 	(*Channel)(nil),          // 4: ruumble.foundation.v1.Channel
 	(*User)(nil),             // 5: ruumble.foundation.v1.User
 	(*Permissions)(nil),      // 6: ruumble.foundation.v1.Permissions
-	(*BoardChanged)(nil),     // 7: ruumble.foundation.v1.BoardChanged
-	(*Talking)(nil),          // 8: ruumble.foundation.v1.Talking
-	(*Delivery)(nil),         // 9: ruumble.foundation.v1.Delivery
-	(*DirectMessage)(nil),    // 10: ruumble.foundation.v1.DirectMessage
-	(*Nudge)(nil),            // 11: ruumble.foundation.v1.Nudge
-	(*RelayRequest)(nil),     // 12: ruumble.foundation.v1.RelayRequest
-	(*RelayResponse)(nil),    // 13: ruumble.foundation.v1.RelayResponse
-	(*Actor)(nil),            // 14: ruumble.foundation.v1.Actor
-	(*Position)(nil),         // 15: ruumble.foundation.v1.Position
+	(*Talking)(nil),          // 7: ruumble.foundation.v1.Talking
+	(*Delivery)(nil),         // 8: ruumble.foundation.v1.Delivery
+	(*DirectMessage)(nil),    // 9: ruumble.foundation.v1.DirectMessage
+	(*Nudge)(nil),            // 10: ruumble.foundation.v1.Nudge
+	(*RelayRequest)(nil),     // 11: ruumble.foundation.v1.RelayRequest
+	(*RelayResponse)(nil),    // 12: ruumble.foundation.v1.RelayResponse
+	(*Actor)(nil),            // 13: ruumble.foundation.v1.Actor
+	(*Position)(nil),         // 14: ruumble.foundation.v1.Position
+	(*BoardEvent)(nil),       // 15: ruumble.foundation.v1.BoardEvent
 	(*TaskEvent)(nil),        // 16: ruumble.foundation.v1.TaskEvent
 	(*ChannelEquipment)(nil), // 17: ruumble.foundation.v1.ChannelEquipment
 	(*TaskRequest)(nil),      // 18: ruumble.foundation.v1.TaskRequest
 	(*UserStatus)(nil),       // 19: ruumble.foundation.v1.UserStatus
 }
 var file_ruumble_foundation_v1_live_proto_depIdxs = []int32{
-	14, // 0: ruumble.foundation.v1.WatchRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	15, // 1: ruumble.foundation.v1.WatchResponse.position:type_name -> ruumble.foundation.v1.Position
+	13, // 0: ruumble.foundation.v1.WatchRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	14, // 1: ruumble.foundation.v1.WatchResponse.position:type_name -> ruumble.foundation.v1.Position
 	2,  // 2: ruumble.foundation.v1.WatchResponse.snapshot:type_name -> ruumble.foundation.v1.Snapshot
-	7,  // 3: ruumble.foundation.v1.WatchResponse.board_changed:type_name -> ruumble.foundation.v1.BoardChanged
-	8,  // 4: ruumble.foundation.v1.WatchResponse.talking:type_name -> ruumble.foundation.v1.Talking
-	9,  // 5: ruumble.foundation.v1.WatchResponse.delivery:type_name -> ruumble.foundation.v1.Delivery
+	15, // 3: ruumble.foundation.v1.WatchResponse.board_event:type_name -> ruumble.foundation.v1.BoardEvent
+	7,  // 4: ruumble.foundation.v1.WatchResponse.talking:type_name -> ruumble.foundation.v1.Talking
+	8,  // 5: ruumble.foundation.v1.WatchResponse.delivery:type_name -> ruumble.foundation.v1.Delivery
 	16, // 6: ruumble.foundation.v1.WatchResponse.task_event:type_name -> ruumble.foundation.v1.TaskEvent
 	3,  // 7: ruumble.foundation.v1.Snapshot.server:type_name -> ruumble.foundation.v1.ServerInfo
 	4,  // 8: ruumble.foundation.v1.Snapshot.channels:type_name -> ruumble.foundation.v1.Channel
@@ -1270,15 +1224,15 @@ var file_ruumble_foundation_v1_live_proto_depIdxs = []int32{
 	18, // 11: ruumble.foundation.v1.Snapshot.task_requests:type_name -> ruumble.foundation.v1.TaskRequest
 	6,  // 12: ruumble.foundation.v1.User.permissions:type_name -> ruumble.foundation.v1.Permissions
 	19, // 13: ruumble.foundation.v1.User.status:type_name -> ruumble.foundation.v1.UserStatus
-	10, // 14: ruumble.foundation.v1.Delivery.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
-	11, // 15: ruumble.foundation.v1.Delivery.nudge:type_name -> ruumble.foundation.v1.Nudge
-	14, // 16: ruumble.foundation.v1.RelayRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	10, // 17: ruumble.foundation.v1.RelayRequest.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
-	11, // 18: ruumble.foundation.v1.RelayRequest.nudge:type_name -> ruumble.foundation.v1.Nudge
+	9,  // 14: ruumble.foundation.v1.Delivery.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
+	10, // 15: ruumble.foundation.v1.Delivery.nudge:type_name -> ruumble.foundation.v1.Nudge
+	13, // 16: ruumble.foundation.v1.RelayRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	9,  // 17: ruumble.foundation.v1.RelayRequest.direct_message:type_name -> ruumble.foundation.v1.DirectMessage
+	10, // 18: ruumble.foundation.v1.RelayRequest.nudge:type_name -> ruumble.foundation.v1.Nudge
 	0,  // 19: ruumble.foundation.v1.LiveService.Watch:input_type -> ruumble.foundation.v1.WatchRequest
-	12, // 20: ruumble.foundation.v1.LiveService.Relay:input_type -> ruumble.foundation.v1.RelayRequest
+	11, // 20: ruumble.foundation.v1.LiveService.Relay:input_type -> ruumble.foundation.v1.RelayRequest
 	1,  // 21: ruumble.foundation.v1.LiveService.Watch:output_type -> ruumble.foundation.v1.WatchResponse
-	13, // 22: ruumble.foundation.v1.LiveService.Relay:output_type -> ruumble.foundation.v1.RelayResponse
+	12, // 22: ruumble.foundation.v1.LiveService.Relay:output_type -> ruumble.foundation.v1.RelayResponse
 	21, // [21:23] is the sub-list for method output_type
 	19, // [19:21] is the sub-list for method input_type
 	19, // [19:19] is the sub-list for extension type_name
@@ -1291,24 +1245,25 @@ func file_ruumble_foundation_v1_live_proto_init() {
 	if File_ruumble_foundation_v1_live_proto != nil {
 		return
 	}
+	file_ruumble_foundation_v1_board_proto_init()
 	file_ruumble_foundation_v1_common_proto_init()
 	file_ruumble_foundation_v1_equipment_proto_init()
 	file_ruumble_foundation_v1_status_proto_init()
 	file_ruumble_foundation_v1_taskboard_proto_init()
 	file_ruumble_foundation_v1_live_proto_msgTypes[1].OneofWrappers = []any{
 		(*WatchResponse_Snapshot)(nil),
-		(*WatchResponse_BoardChanged)(nil),
+		(*WatchResponse_BoardEvent)(nil),
 		(*WatchResponse_Talking)(nil),
 		(*WatchResponse_Delivery)(nil),
 		(*WatchResponse_TaskEvent)(nil),
 	}
 	file_ruumble_foundation_v1_live_proto_msgTypes[4].OneofWrappers = []any{}
 	file_ruumble_foundation_v1_live_proto_msgTypes[5].OneofWrappers = []any{}
-	file_ruumble_foundation_v1_live_proto_msgTypes[9].OneofWrappers = []any{
+	file_ruumble_foundation_v1_live_proto_msgTypes[8].OneofWrappers = []any{
 		(*Delivery_DirectMessage)(nil),
 		(*Delivery_Nudge)(nil),
 	}
-	file_ruumble_foundation_v1_live_proto_msgTypes[12].OneofWrappers = []any{
+	file_ruumble_foundation_v1_live_proto_msgTypes[11].OneofWrappers = []any{
 		(*RelayRequest_DirectMessage)(nil),
 		(*RelayRequest_Nudge)(nil),
 	}
@@ -1318,7 +1273,7 @@ func file_ruumble_foundation_v1_live_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_foundation_v1_live_proto_rawDesc), len(file_ruumble_foundation_v1_live_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

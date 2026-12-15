@@ -121,6 +121,7 @@ type Server struct {
 	// tasks are the task board's requests; eventWatchers get its events (live.go).
 	tasks         []*foundationv1.TaskRequest
 	eventWatchers map[chan *foundationv1.TaskEvent]bool
+	boardWatchers map[chan *foundationv1.BoardEvent]bool
 }
 
 // New makes a server; Serve starts it.

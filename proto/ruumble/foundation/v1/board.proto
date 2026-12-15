@@ -1,5 +1,15 @@
-// The board of each room (ADR-0011), owned by the foundation since ADR-0031. Draft: derived from
-// server/bridge/src/board/store.ts; care (pruning, moving and removing rooms) and settings follow in their own files.
+// The board of each room (server ADR-0011) with its care (server ADR-0014), owned by the foundation since ADR-0031
+// and ADR-0038. Draft: derived from server/bridge/src/board/.
+//
+// Reads are served by the local node and are not in the Watch snapshot (a board is too large to send on every
+// change); every change sends a BoardEvent on the Watch instead. Files are in the BlobService; a post refers to one by
+// hash. Commands name the actor with their connected session and the node checks against the live state:
+// - post, edit, tick, react, pin and unpin: the session is in the post's room;
+// - delete: in the room, and the author or Mumble's Write on the room;
+// - copy: in the source post's room, Enter on the target, and the target is a room with a board;
+// - care (clear, prune, move, remove rooms, forget ticket projects): Write on the root channel, from anywhere.
+// Refusals: not_found (no such post or room), permission_denied, failed_precondition (an edit of a version that
+// changed meanwhile, a file the node does not hold), invalid_argument (bad input).
 syntax = "proto3";
 
 package ruumble.foundation.v1;
@@ -7,16 +17,33 @@ package ruumble.foundation.v1;
 import "ruumble/foundation/v1/common.proto";
 
 service BoardService {
-  // Reads, served by the local node.
+  // Reads.
   rpc ListPosts(ListPostsRequest) returns (ListPostsResponse);
   rpc GetPost(GetPostRequest) returns (GetPostResponse);
-  // Commands, applied through Raft; each checks the actor's permission in the post's room.
+  // Texts that teach ticket links (posts with "/browse/") and the forgotten projects; the service learns the links.
+  rpc TicketSources(TicketSourcesRequest) returns (TicketSourcesResponse);
+  // Per channel with posts: counts, sizes, times, and where gone rooms were; storage used.
+  rpc BoardStats(BoardStatsRequest) returns (BoardStatsResponse);
+
+  // Commands.
   rpc CreatePost(CreatePostRequest) returns (CreatePostResponse);
+  rpc CopyPost(CopyPostRequest) returns (CopyPostResponse);
   rpc UpdatePost(UpdatePostRequest) returns (UpdatePostResponse);
   rpc DeletePost(DeletePostRequest) returns (DeletePostResponse);
   rpc PinPost(PinPostRequest) returns (PinPostResponse);
   rpc UnpinPost(UnpinPostRequest) returns (UnpinPostResponse);
   rpc React(ReactRequest) returns (ReactResponse);
+
+  // Care.
+  rpc ClearRoom(ClearRoomRequest) returns (ClearRoomResponse);
+  rpc PruneRoom(PruneRoomRequest) returns (PruneRoomResponse);
+  rpc MoveRoom(MoveRoomRequest) returns (MoveRoomResponse);
+  rpc RemoveRooms(RemoveRoomsRequest) returns (RemoveRoomsResponse);
+  rpc ForgetTickets(ForgetTicketsRequest) returns (ForgetTicketsResponse);
+
+  // Once: takes over the service's board.sqlite after its files were uploaded (ADR-0038). failed_precondition when
+  // posts are stored already. No actor.
+  rpc ImportBoard(ImportBoardRequest) returns (ImportBoardResponse);
 }
 
 enum PostKind {
@@ -25,11 +52,6 @@ enum PostKind {
   POST_KIND_CODE = 2;
   POST_KIND_IMAGE = 3;
   POST_KIND_FILE = 4;
-}
-
-enum ReactionKind {
-  REACTION_KIND_UNSPECIFIED = 0;
-  // The set of reactions follows the web UI; kept open until the store's reactions are mapped.
 }
 
 message Person {
@@ -41,15 +63,24 @@ message Person {
 message Attachment {
   // Content hash of the file in the BlobService.
   string blob_hash = 1;
-  string mime = 2;
-  uint64 size = 3;
-  uint32 width = 4;
-  uint32 height = 5;
+  // File name as uploaded.
+  string name = 2;
+  string mime = 3;
+  uint64 size = 4;
+  // Images only.
+  uint32 width = 5;
+  uint32 height = 6;
 }
 
+// A quick reaction of one person (server A1); the kinds are the web UI's (REACTION_KINDS).
 message Reaction {
-  ReactionKind kind = 1;
-  repeated Person people = 2;
+  string kind = 1;
+  Person person = 2;
+}
+
+message CopiedFrom {
+  string room_name = 1;
+  string author_name = 2;
 }
 
 message Post {
@@ -61,39 +92,110 @@ message Post {
   string language = 5;
   Attachment attachment = 6;
   Person author = 7;
-  // Unix time in milliseconds.
-  int64 created_at = 8;
-  int64 edited_at = 9;
-  Person editor = 10;
-  repeated Reaction reactions = 11;
+  int64 created_at_unix_ms = 8;
+  // Last edit; equals created_at_unix_ms until edited. An edit names it as the version it changes.
+  int64 updated_at_unix_ms = 9;
+  string updated_by_name = 10;
+  CopiedFrom copied_from = 11;
+  // Oldest first.
+  repeated Reaction reactions = 12;
 }
 
+// The post kept on top of a room (server A3).
 message Pin {
   string post_id = 1;
   string title = 2;
-  Person pinned_by = 3;
-  int64 pinned_at = 4;
+  string pinned_by_name = 3;
+  int64 pinned_at_unix_ms = 4;
+}
+
+// What happened on a board; on LiveService.Watch. The service reloads the room's open boards and tells the people
+// present (a new post, care) in their language.
+message BoardEvent {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    // Someone pinned a post (post_kind, copied_from_room for a copy).
+    KIND_POSTED = 1;
+    // Something else changed: an edit, a deletion, a reaction, the pin, the cleanup.
+    KIND_CHANGED = 2;
+    // Care: the board was cleared, pruned (days) or got the posts of another room (posts, from_room).
+    KIND_CLEARED = 3;
+    KIND_PRUNED = 4;
+    KIND_MOVED = 5;
+  }
+  Kind kind = 1;
+  uint32 channel_id = 2;
+  Person by = 3;
+  string post_id = 4;
+  PostKind post_kind = 5;
+  string copied_from_room = 6;
+  uint32 days = 7;
+  uint32 posts = 8;
+  string from_room = 9;
 }
 
 message ListPostsRequest {
-  Actor actor = 1;
-  uint32 channel_id = 2;
+  uint32 channel_id = 1;
 }
 
 message ListPostsResponse {
-  repeated Post posts = 1;
-  Pin pin = 2;
-  Position position = 3;
+  Position position = 1;
+  // Newest first.
+  repeated Post posts = 2;
+  Pin pin = 3;
 }
 
 message GetPostRequest {
-  Actor actor = 1;
-  string id = 2;
+  string id = 1;
 }
 
 message GetPostResponse {
-  Post post = 1;
-  Position position = 2;
+  Position position = 1;
+  Post post = 2;
+}
+
+message TicketSourcesRequest {}
+
+message TicketSource {
+  string text = 1;
+  int64 created_at_unix_ms = 2;
+}
+
+message ForgottenProject {
+  string project = 1;
+  int64 forgotten_at_unix_ms = 2;
+}
+
+message TicketSourcesResponse {
+  Position position = 1;
+  // Oldest first.
+  repeated TicketSource sources = 2;
+  repeated ForgottenProject forgotten = 3;
+}
+
+message BoardStatsRequest {}
+
+message ChannelStats {
+  uint32 channel_id = 1;
+  uint32 posts = 2;
+  // Distinct files of the room's posts (a file posted twice counts once).
+  uint64 bytes = 3;
+  int64 newest_unix_ms = 4;
+  int64 oldest_unix_ms = 5;
+  // Creation times of the posts, oldest first (care shows how many are older than each choice).
+  repeated int64 post_times_unix_ms = 6;
+  // For a channel that was removed while it had posts: where it was and when it went.
+  bool gone = 7;
+  uint32 last_parent = 8;
+  string last_name = 9;
+  int64 gone_at_unix_ms = 10;
+}
+
+message BoardStatsResponse {
+  Position position = 1;
+  repeated ChannelStats channels = 2;
+  // All distinct files of all posts.
+  uint64 used_bytes = 3;
 }
 
 message CreatePostRequest {
@@ -102,13 +204,24 @@ message CreatePostRequest {
   PostKind kind = 3;
   string text = 4;
   string language = 5;
-  // Set for image and file posts; the blob is uploaded first.
+  // Image and file posts: the file is uploaded first; the service gives its type, name and image size.
   Attachment attachment = 6;
 }
 
 message CreatePostResponse {
-  Post post = 1;
-  Position position = 2;
+  Position position = 1;
+  Post post = 2;
+}
+
+message CopyPostRequest {
+  Actor actor = 1;
+  string post_id = 2;
+  uint32 target_channel_id = 3;
+}
+
+message CopyPostResponse {
+  Position position = 1;
+  Post post = 2;
 }
 
 message UpdatePostRequest {
@@ -116,11 +229,13 @@ message UpdatePostRequest {
   string id = 2;
   string text = 3;
   string language = 4;
+  // The post's updated_at_unix_ms the edit was made on; failed_precondition when it changed meanwhile.
+  int64 version = 5;
 }
 
 message UpdatePostResponse {
-  Post post = 1;
-  Position position = 2;
+  Position position = 1;
+  Post post = 2;
 }
 
 message DeletePostRequest {
@@ -134,19 +249,17 @@ message DeletePostResponse {
 
 message PinPostRequest {
   Actor actor = 1;
-  uint32 channel_id = 2;
-  string post_id = 3;
-  string title = 4;
+  string post_id = 2;
+  string title = 3;
 }
 
 message PinPostResponse {
-  Pin pin = 1;
-  Position position = 2;
+  Position position = 1;
+  Pin pin = 2;
 }
 
 message UnpinPostRequest {
   Actor actor = 1;
-  uint32 channel_id = 2;
 }
 
 message UnpinPostResponse {
@@ -156,12 +269,86 @@ message UnpinPostResponse {
 message ReactRequest {
   Actor actor = 1;
   string post_id = 2;
-  ReactionKind kind = 3;
+  string kind = 3;
   // True adds the actor's reaction, false takes it back.
   bool on = 4;
 }
 
 message ReactResponse {
-  Post post = 1;
-  Position position = 2;
+  Position position = 1;
+  Post post = 2;
+}
+
+message ClearRoomRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+}
+
+message PruneRoomRequest {
+  Actor actor = 1;
+  uint32 channel_id = 2;
+  // Posts older than this many days go.
+  uint32 days = 3;
+}
+
+message MoveRoomRequest {
+  Actor actor = 1;
+  uint32 from_channel_id = 2;
+  uint32 to_channel_id = 3;
+}
+
+message RemoveRoomsRequest {
+  Actor actor = 1;
+  // Only rooms that are no longer rooms (gone, or moved out of the floor plan) lose their data.
+  repeated uint32 channel_ids = 2;
+}
+
+message ForgetTicketsRequest {
+  Actor actor = 1;
+  repeated string projects = 2;
+}
+
+message ClearRoomResponse {
+  Position position = 1;
+  // Posts removed.
+  uint32 posts = 2;
+}
+
+message PruneRoomResponse {
+  Position position = 1;
+  // Posts removed.
+  uint32 posts = 2;
+}
+
+message MoveRoomResponse {
+  Position position = 1;
+  // Posts moved.
+  uint32 posts = 2;
+}
+
+message RemoveRoomsResponse {
+  Position position = 1;
+  // Posts removed.
+  uint32 posts = 2;
+}
+
+message ForgetTicketsResponse {
+  Position position = 1;
+  // Posts removed.
+  uint32 posts = 2;
+}
+
+message ImportBoardRequest {
+  repeated Post posts = 1;
+  // By channel_id order of `pins_channel_ids`.
+  repeated Pin pins = 2;
+  repeated uint32 pins_channel_ids = 3;
+  // Rooms removed while they had posts.
+  repeated ChannelStats gone = 4;
+  repeated ForgottenProject forgotten = 5;
+}
+
+message ImportBoardResponse {
+  Position position = 1;
+  uint32 posts = 2;
 }

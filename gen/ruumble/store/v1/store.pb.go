@@ -57,6 +57,20 @@ type Command struct {
 	//	*Command_TaskPrune
 	//	*Command_TaskMarkReminded
 	//	*Command_TaskImport
+	//	*Command_BoardPost
+	//	*Command_BoardUpdate
+	//	*Command_BoardDelete
+	//	*Command_BoardPin
+	//	*Command_BoardUnpin
+	//	*Command_BoardReact
+	//	*Command_BoardClear
+	//	*Command_BoardPrune
+	//	*Command_BoardMove
+	//	*Command_BoardRemoveRooms
+	//	*Command_BoardForgetTickets
+	//	*Command_SetBuildingSettings
+	//	*Command_BoardCleanup
+	//	*Command_BoardImport
 	Command       isCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -318,6 +332,132 @@ func (x *Command) GetTaskImport() *TaskImport {
 	return nil
 }
 
+func (x *Command) GetBoardPost() *BoardPost {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardPost); ok {
+			return x.BoardPost
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardUpdate() *BoardUpdate {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardUpdate); ok {
+			return x.BoardUpdate
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardDelete() *BoardDelete {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardDelete); ok {
+			return x.BoardDelete
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardPin() *BoardPin {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardPin); ok {
+			return x.BoardPin
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardUnpin() *BoardUnpin {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardUnpin); ok {
+			return x.BoardUnpin
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardReact() *BoardReact {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardReact); ok {
+			return x.BoardReact
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardClear() *BoardClear {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardClear); ok {
+			return x.BoardClear
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardPrune() *BoardPrune {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardPrune); ok {
+			return x.BoardPrune
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardMove() *BoardMove {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardMove); ok {
+			return x.BoardMove
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardRemoveRooms() *BoardRemoveRooms {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardRemoveRooms); ok {
+			return x.BoardRemoveRooms
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardForgetTickets() *BoardForgetTickets {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardForgetTickets); ok {
+			return x.BoardForgetTickets
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetSetBuildingSettings() *SetBuildingSettings {
+	if x != nil {
+		if x, ok := x.Command.(*Command_SetBuildingSettings); ok {
+			return x.SetBuildingSettings
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardCleanup() *BoardCleanup {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardCleanup); ok {
+			return x.BoardCleanup
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetBoardImport() *BoardImport {
+	if x != nil {
+		if x, ok := x.Command.(*Command_BoardImport); ok {
+			return x.BoardImport
+		}
+	}
+	return nil
+}
+
 type isCommand_Command interface {
 	isCommand_Command()
 }
@@ -410,6 +550,62 @@ type Command_TaskImport struct {
 	TaskImport *TaskImport `protobuf:"bytes,86,opt,name=task_import,json=taskImport,proto3,oneof"`
 }
 
+type Command_BoardPost struct {
+	BoardPost *BoardPost `protobuf:"bytes,90,opt,name=board_post,json=boardPost,proto3,oneof"`
+}
+
+type Command_BoardUpdate struct {
+	BoardUpdate *BoardUpdate `protobuf:"bytes,91,opt,name=board_update,json=boardUpdate,proto3,oneof"`
+}
+
+type Command_BoardDelete struct {
+	BoardDelete *BoardDelete `protobuf:"bytes,92,opt,name=board_delete,json=boardDelete,proto3,oneof"`
+}
+
+type Command_BoardPin struct {
+	BoardPin *BoardPin `protobuf:"bytes,93,opt,name=board_pin,json=boardPin,proto3,oneof"`
+}
+
+type Command_BoardUnpin struct {
+	BoardUnpin *BoardUnpin `protobuf:"bytes,94,opt,name=board_unpin,json=boardUnpin,proto3,oneof"`
+}
+
+type Command_BoardReact struct {
+	BoardReact *BoardReact `protobuf:"bytes,95,opt,name=board_react,json=boardReact,proto3,oneof"`
+}
+
+type Command_BoardClear struct {
+	BoardClear *BoardClear `protobuf:"bytes,96,opt,name=board_clear,json=boardClear,proto3,oneof"`
+}
+
+type Command_BoardPrune struct {
+	BoardPrune *BoardPrune `protobuf:"bytes,97,opt,name=board_prune,json=boardPrune,proto3,oneof"`
+}
+
+type Command_BoardMove struct {
+	BoardMove *BoardMove `protobuf:"bytes,98,opt,name=board_move,json=boardMove,proto3,oneof"`
+}
+
+type Command_BoardRemoveRooms struct {
+	BoardRemoveRooms *BoardRemoveRooms `protobuf:"bytes,99,opt,name=board_remove_rooms,json=boardRemoveRooms,proto3,oneof"`
+}
+
+type Command_BoardForgetTickets struct {
+	BoardForgetTickets *BoardForgetTickets `protobuf:"bytes,100,opt,name=board_forget_tickets,json=boardForgetTickets,proto3,oneof"`
+}
+
+type Command_SetBuildingSettings struct {
+	SetBuildingSettings *SetBuildingSettings `protobuf:"bytes,101,opt,name=set_building_settings,json=setBuildingSettings,proto3,oneof"`
+}
+
+type Command_BoardCleanup struct {
+	BoardCleanup *BoardCleanup `protobuf:"bytes,102,opt,name=board_cleanup,json=boardCleanup,proto3,oneof"`
+}
+
+type Command_BoardImport struct {
+	BoardImport *BoardImport `protobuf:"bytes,103,opt,name=board_import,json=boardImport,proto3,oneof"`
+}
+
 func (*Command_CreateChannel) isCommand_Command() {}
 
 func (*Command_UpdateChannel) isCommand_Command() {}
@@ -453,6 +649,34 @@ func (*Command_TaskPrune) isCommand_Command() {}
 func (*Command_TaskMarkReminded) isCommand_Command() {}
 
 func (*Command_TaskImport) isCommand_Command() {}
+
+func (*Command_BoardPost) isCommand_Command() {}
+
+func (*Command_BoardUpdate) isCommand_Command() {}
+
+func (*Command_BoardDelete) isCommand_Command() {}
+
+func (*Command_BoardPin) isCommand_Command() {}
+
+func (*Command_BoardUnpin) isCommand_Command() {}
+
+func (*Command_BoardReact) isCommand_Command() {}
+
+func (*Command_BoardClear) isCommand_Command() {}
+
+func (*Command_BoardPrune) isCommand_Command() {}
+
+func (*Command_BoardMove) isCommand_Command() {}
+
+func (*Command_BoardRemoveRooms) isCommand_Command() {}
+
+func (*Command_BoardForgetTickets) isCommand_Command() {}
+
+func (*Command_SetBuildingSettings) isCommand_Command() {}
+
+func (*Command_BoardCleanup) isCommand_Command() {}
+
+func (*Command_BoardImport) isCommand_Command() {}
 
 // Who asked. Permission was checked by the node that took the request (ADR-0035: the -admins file until ACLs).
 type Actor struct {
@@ -1653,7 +1877,11 @@ type Result struct {
 	// The task request a command made or changed.
 	TaskRequest *v1.TaskRequest `protobuf:"bytes,6,opt,name=task_request,json=taskRequest,proto3" json:"task_request,omitempty"`
 	// With error: "not-found", "forbidden" or "invalid" for a task board command the rules refuse.
-	Code          string `protobuf:"bytes,7,opt,name=code,proto3" json:"code,omitempty"`
+	Code string `protobuf:"bytes,7,opt,name=code,proto3" json:"code,omitempty"`
+	// The board post a command made or changed.
+	Post *v1.Post `protobuf:"bytes,8,opt,name=post,proto3" json:"post,omitempty"`
+	// Posts a board command removed or moved.
+	Posts         uint32 `protobuf:"varint,9,opt,name=posts,proto3" json:"posts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1735,6 +1963,20 @@ func (x *Result) GetCode() string {
 		return x.Code
 	}
 	return ""
+}
+
+func (x *Result) GetPost() *v1.Post {
+	if x != nil {
+		return x.Post
+	}
+	return nil
+}
+
+func (x *Result) GetPosts() uint32 {
+	if x != nil {
+		return x.Posts
+	}
+	return 0
 }
 
 // Sets the actor's status (ADR-0018 in the server). The text is already one line with single spaces; the node that
@@ -2432,11 +2674,771 @@ func (x *TaskImport) GetRequests() []*v1.TaskRequest {
 	return nil
 }
 
+// A new post, complete: id, channel, content, author, times stamped by the node. A copy carries copied_from.
+type BoardPost struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Post  *v1.Post               `protobuf:"bytes,1,opt,name=post,proto3" json:"post,omitempty"`
+	// A copy: the event says so.
+	Copy          bool `protobuf:"varint,2,opt,name=copy,proto3" json:"copy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardPost) Reset() {
+	*x = BoardPost{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardPost) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardPost) ProtoMessage() {}
+
+func (x *BoardPost) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardPost.ProtoReflect.Descriptor instead.
+func (*BoardPost) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *BoardPost) GetPost() *v1.Post {
+	if x != nil {
+		return x.Post
+	}
+	return nil
+}
+
+func (x *BoardPost) GetCopy() bool {
+	if x != nil {
+		return x.Copy
+	}
+	return false
+}
+
+type BoardUpdate struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Text     string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Language string                 `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
+	// The post's updated_at the edit was made on; refused when it changed meanwhile.
+	Version       int64  `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
+	EditorName    string `protobuf:"bytes,5,opt,name=editor_name,json=editorName,proto3" json:"editor_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardUpdate) Reset() {
+	*x = BoardUpdate{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardUpdate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardUpdate) ProtoMessage() {}
+
+func (x *BoardUpdate) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardUpdate.ProtoReflect.Descriptor instead.
+func (*BoardUpdate) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *BoardUpdate) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *BoardUpdate) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *BoardUpdate) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *BoardUpdate) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *BoardUpdate) GetEditorName() string {
+	if x != nil {
+		return x.EditorName
+	}
+	return ""
+}
+
+type BoardDelete struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardDelete) Reset() {
+	*x = BoardDelete{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardDelete) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardDelete) ProtoMessage() {}
+
+func (x *BoardDelete) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardDelete.ProtoReflect.Descriptor instead.
+func (*BoardDelete) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *BoardDelete) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type BoardPin struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	PostId        string                 `protobuf:"bytes,2,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	ByName        string                 `protobuf:"bytes,4,opt,name=by_name,json=byName,proto3" json:"by_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardPin) Reset() {
+	*x = BoardPin{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardPin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardPin) ProtoMessage() {}
+
+func (x *BoardPin) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardPin.ProtoReflect.Descriptor instead.
+func (*BoardPin) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *BoardPin) GetChannelId() uint32 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *BoardPin) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
+func (x *BoardPin) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *BoardPin) GetByName() string {
+	if x != nil {
+		return x.ByName
+	}
+	return ""
+}
+
+type BoardUnpin struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardUnpin) Reset() {
+	*x = BoardUnpin{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardUnpin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardUnpin) ProtoMessage() {}
+
+func (x *BoardUnpin) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardUnpin.ProtoReflect.Descriptor instead.
+func (*BoardUnpin) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *BoardUnpin) GetChannelId() uint32 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+type BoardReact struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PostId        string                 `protobuf:"bytes,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Person        *v1.Person             `protobuf:"bytes,3,opt,name=person,proto3" json:"person,omitempty"`
+	On            bool                   `protobuf:"varint,4,opt,name=on,proto3" json:"on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardReact) Reset() {
+	*x = BoardReact{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardReact) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardReact) ProtoMessage() {}
+
+func (x *BoardReact) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardReact.ProtoReflect.Descriptor instead.
+func (*BoardReact) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *BoardReact) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
+func (x *BoardReact) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *BoardReact) GetPerson() *v1.Person {
+	if x != nil {
+		return x.Person
+	}
+	return nil
+}
+
+func (x *BoardReact) GetOn() bool {
+	if x != nil {
+		return x.On
+	}
+	return false
+}
+
+type BoardClear struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardClear) Reset() {
+	*x = BoardClear{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardClear) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardClear) ProtoMessage() {}
+
+func (x *BoardClear) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardClear.ProtoReflect.Descriptor instead.
+func (*BoardClear) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *BoardClear) GetChannelId() uint32 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+// Removes the posts of a room created before proposed_at_unix_ms minus days.
+type BoardPrune struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	Days          uint32                 `protobuf:"varint,2,opt,name=days,proto3" json:"days,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardPrune) Reset() {
+	*x = BoardPrune{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardPrune) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardPrune) ProtoMessage() {}
+
+func (x *BoardPrune) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardPrune.ProtoReflect.Descriptor instead.
+func (*BoardPrune) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *BoardPrune) GetChannelId() uint32 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *BoardPrune) GetDays() uint32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+type BoardMove struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FromChannelId uint32                 `protobuf:"varint,1,opt,name=from_channel_id,json=fromChannelId,proto3" json:"from_channel_id,omitempty"`
+	ToChannelId   uint32                 `protobuf:"varint,2,opt,name=to_channel_id,json=toChannelId,proto3" json:"to_channel_id,omitempty"`
+	// Name of the source room, for the event.
+	FromName      string `protobuf:"bytes,3,opt,name=from_name,json=fromName,proto3" json:"from_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardMove) Reset() {
+	*x = BoardMove{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardMove) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardMove) ProtoMessage() {}
+
+func (x *BoardMove) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardMove.ProtoReflect.Descriptor instead.
+func (*BoardMove) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *BoardMove) GetFromChannelId() uint32 {
+	if x != nil {
+		return x.FromChannelId
+	}
+	return 0
+}
+
+func (x *BoardMove) GetToChannelId() uint32 {
+	if x != nil {
+		return x.ToChannelId
+	}
+	return 0
+}
+
+func (x *BoardMove) GetFromName() string {
+	if x != nil {
+		return x.FromName
+	}
+	return ""
+}
+
+// Removes every post of these channels; the node checked they are no longer rooms.
+type BoardRemoveRooms struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelIds    []uint32               `protobuf:"varint,1,rep,packed,name=channel_ids,json=channelIds,proto3" json:"channel_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardRemoveRooms) Reset() {
+	*x = BoardRemoveRooms{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardRemoveRooms) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardRemoveRooms) ProtoMessage() {}
+
+func (x *BoardRemoveRooms) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardRemoveRooms.ProtoReflect.Descriptor instead.
+func (*BoardRemoveRooms) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *BoardRemoveRooms) GetChannelIds() []uint32 {
+	if x != nil {
+		return x.ChannelIds
+	}
+	return nil
+}
+
+type BoardForgetTickets struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Projects      []string               `protobuf:"bytes,1,rep,name=projects,proto3" json:"projects,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardForgetTickets) Reset() {
+	*x = BoardForgetTickets{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardForgetTickets) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardForgetTickets) ProtoMessage() {}
+
+func (x *BoardForgetTickets) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardForgetTickets.ProtoReflect.Descriptor instead.
+func (*BoardForgetTickets) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *BoardForgetTickets) GetProjects() []string {
+	if x != nil {
+		return x.Projects
+	}
+	return nil
+}
+
+type SetBuildingSettings struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *v1.BuildingSettings   `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetBuildingSettings) Reset() {
+	*x = SetBuildingSettings{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetBuildingSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetBuildingSettings) ProtoMessage() {}
+
+func (x *SetBuildingSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetBuildingSettings.ProtoReflect.Descriptor instead.
+func (*SetBuildingSettings) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *SetBuildingSettings) GetSettings() *v1.BuildingSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+// Retention, removed rooms after the grace, and the quota; proposed by the leader.
+type BoardCleanup struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardCleanup) Reset() {
+	*x = BoardCleanup{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardCleanup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardCleanup) ProtoMessage() {}
+
+func (x *BoardCleanup) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardCleanup.ProtoReflect.Descriptor instead.
+func (*BoardCleanup) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{44}
+}
+
+// The service's board.sqlite, once, into a store without posts (ADR-0038).
+type BoardImport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Posts         []*v1.Post             `protobuf:"bytes,1,rep,name=posts,proto3" json:"posts,omitempty"`
+	Pins          []*BoardPin            `protobuf:"bytes,2,rep,name=pins,proto3" json:"pins,omitempty"`
+	Gone          []*v1.ChannelStats     `protobuf:"bytes,3,rep,name=gone,proto3" json:"gone,omitempty"`
+	Forgotten     []*v1.ForgottenProject `protobuf:"bytes,4,rep,name=forgotten,proto3" json:"forgotten,omitempty"`
+	Settings      *v1.BuildingSettings   `protobuf:"bytes,5,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardImport) Reset() {
+	*x = BoardImport{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardImport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardImport) ProtoMessage() {}
+
+func (x *BoardImport) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardImport.ProtoReflect.Descriptor instead.
+func (*BoardImport) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *BoardImport) GetPosts() []*v1.Post {
+	if x != nil {
+		return x.Posts
+	}
+	return nil
+}
+
+func (x *BoardImport) GetPins() []*BoardPin {
+	if x != nil {
+		return x.Pins
+	}
+	return nil
+}
+
+func (x *BoardImport) GetGone() []*v1.ChannelStats {
+	if x != nil {
+		return x.Gone
+	}
+	return nil
+}
+
+func (x *BoardImport) GetForgotten() []*v1.ForgottenProject {
+	if x != nil {
+		return x.Forgotten
+	}
+	return nil
+}
+
+func (x *BoardImport) GetSettings() *v1.BuildingSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
 var File_ruumble_store_v1_store_proto protoreflect.FileDescriptor
 
 const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
-	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\x1a!ruumble/foundation/v1/board.proto\x1a%ruumble/foundation/v1/taskboard.proto\"\xc0\f\n" +
+	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\x1a!ruumble/foundation/v1/board.proto\x1a'ruumble/foundation/v1/maintenance.proto\x1a%ruumble/foundation/v1/taskboard.proto\"\x99\x14\n" +
 	"\aCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12-\n" +
 	"\x13proposed_at_unix_ms\x18\x02 \x01(\x03R\x10proposedAtUnixMs\x12-\n" +
@@ -2469,7 +3471,27 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"task_prune\x18T \x01(\v2\x1b.ruumble.store.v1.TaskPruneH\x00R\ttaskPrune\x12R\n" +
 	"\x12task_mark_reminded\x18U \x01(\v2\".ruumble.store.v1.TaskMarkRemindedH\x00R\x10taskMarkReminded\x12?\n" +
 	"\vtask_import\x18V \x01(\v2\x1c.ruumble.store.v1.TaskImportH\x00R\n" +
-	"taskImportB\t\n" +
+	"taskImport\x12<\n" +
+	"\n" +
+	"board_post\x18Z \x01(\v2\x1b.ruumble.store.v1.BoardPostH\x00R\tboardPost\x12B\n" +
+	"\fboard_update\x18[ \x01(\v2\x1d.ruumble.store.v1.BoardUpdateH\x00R\vboardUpdate\x12B\n" +
+	"\fboard_delete\x18\\ \x01(\v2\x1d.ruumble.store.v1.BoardDeleteH\x00R\vboardDelete\x129\n" +
+	"\tboard_pin\x18] \x01(\v2\x1a.ruumble.store.v1.BoardPinH\x00R\bboardPin\x12?\n" +
+	"\vboard_unpin\x18^ \x01(\v2\x1c.ruumble.store.v1.BoardUnpinH\x00R\n" +
+	"boardUnpin\x12?\n" +
+	"\vboard_react\x18_ \x01(\v2\x1c.ruumble.store.v1.BoardReactH\x00R\n" +
+	"boardReact\x12?\n" +
+	"\vboard_clear\x18` \x01(\v2\x1c.ruumble.store.v1.BoardClearH\x00R\n" +
+	"boardClear\x12?\n" +
+	"\vboard_prune\x18a \x01(\v2\x1c.ruumble.store.v1.BoardPruneH\x00R\n" +
+	"boardPrune\x12<\n" +
+	"\n" +
+	"board_move\x18b \x01(\v2\x1b.ruumble.store.v1.BoardMoveH\x00R\tboardMove\x12R\n" +
+	"\x12board_remove_rooms\x18c \x01(\v2\".ruumble.store.v1.BoardRemoveRoomsH\x00R\x10boardRemoveRooms\x12X\n" +
+	"\x14board_forget_tickets\x18d \x01(\v2$.ruumble.store.v1.BoardForgetTicketsH\x00R\x12boardForgetTickets\x12[\n" +
+	"\x15set_building_settings\x18e \x01(\v2%.ruumble.store.v1.SetBuildingSettingsH\x00R\x13setBuildingSettings\x12E\n" +
+	"\rboard_cleanup\x18f \x01(\v2\x1e.ruumble.store.v1.BoardCleanupH\x00R\fboardCleanup\x12B\n" +
+	"\fboard_import\x18g \x01(\v2\x1d.ruumble.store.v1.BoardImportH\x00R\vboardImportB\t\n" +
 	"\acommand\"R\n" +
 	"\x05Actor\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x18\n" +
@@ -2580,7 +3602,7 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\tcert_hash\x18\x03 \x01(\tR\bcertHash\x12\x18\n" +
 	"\acomment\x18\x04 \x01(\tR\acomment\x12)\n" +
 	"\x11last_seen_unix_ms\x18\x05 \x01(\x03R\x0elastSeenUnixMs\x12!\n" +
-	"\flast_channel\x18\x06 \x01(\rR\vlastChannel\"\xe7\x01\n" +
+	"\flast_channel\x18\x06 \x01(\rR\vlastChannel\"\xae\x02\n" +
 	"\x06Result\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\x12\x1d\n" +
 	"\n" +
@@ -2589,7 +3611,9 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\aremoved\x18\x04 \x01(\rR\aremoved\x12\x1a\n" +
 	"\bimported\x18\x05 \x01(\rR\bimported\x12E\n" +
 	"\ftask_request\x18\x06 \x01(\v2\".ruumble.foundation.v1.TaskRequestR\vtaskRequest\x12\x12\n" +
-	"\x04code\x18\a \x01(\tR\x04code\"J\n" +
+	"\x04code\x18\a \x01(\tR\x04code\x12/\n" +
+	"\x04post\x18\b \x01(\v2\x1b.ruumble.foundation.v1.PostR\x04post\x12\x14\n" +
+	"\x05posts\x18\t \x01(\rR\x05posts\"J\n" +
 	"\tSetStatus\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1d\n" +
 	"\aminutes\x18\x02 \x01(\rH\x00R\aminutes\x88\x01\x01B\n" +
@@ -2635,7 +3659,62 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"L\n" +
 	"\n" +
 	"TaskImport\x12>\n" +
-	"\brequests\x18\x01 \x03(\v2\".ruumble.foundation.v1.TaskRequestR\brequestsB\xd0\x01\n" +
+	"\brequests\x18\x01 \x03(\v2\".ruumble.foundation.v1.TaskRequestR\brequests\"P\n" +
+	"\tBoardPost\x12/\n" +
+	"\x04post\x18\x01 \x01(\v2\x1b.ruumble.foundation.v1.PostR\x04post\x12\x12\n" +
+	"\x04copy\x18\x02 \x01(\bR\x04copy\"\x88\x01\n" +
+	"\vBoardUpdate\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1a\n" +
+	"\blanguage\x18\x03 \x01(\tR\blanguage\x12\x18\n" +
+	"\aversion\x18\x04 \x01(\x03R\aversion\x12\x1f\n" +
+	"\veditor_name\x18\x05 \x01(\tR\n" +
+	"editorName\"\x1d\n" +
+	"\vBoardDelete\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"q\n" +
+	"\bBoardPin\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\x12\x17\n" +
+	"\apost_id\x18\x02 \x01(\tR\x06postId\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x17\n" +
+	"\aby_name\x18\x04 \x01(\tR\x06byName\"+\n" +
+	"\n" +
+	"BoardUnpin\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\"\x80\x01\n" +
+	"\n" +
+	"BoardReact\x12\x17\n" +
+	"\apost_id\x18\x01 \x01(\tR\x06postId\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x125\n" +
+	"\x06person\x18\x03 \x01(\v2\x1d.ruumble.foundation.v1.PersonR\x06person\x12\x0e\n" +
+	"\x02on\x18\x04 \x01(\bR\x02on\"+\n" +
+	"\n" +
+	"BoardClear\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\"?\n" +
+	"\n" +
+	"BoardPrune\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\x12\x12\n" +
+	"\x04days\x18\x02 \x01(\rR\x04days\"t\n" +
+	"\tBoardMove\x12&\n" +
+	"\x0ffrom_channel_id\x18\x01 \x01(\rR\rfromChannelId\x12\"\n" +
+	"\rto_channel_id\x18\x02 \x01(\rR\vtoChannelId\x12\x1b\n" +
+	"\tfrom_name\x18\x03 \x01(\tR\bfromName\"3\n" +
+	"\x10BoardRemoveRooms\x12\x1f\n" +
+	"\vchannel_ids\x18\x01 \x03(\rR\n" +
+	"channelIds\"0\n" +
+	"\x12BoardForgetTickets\x12\x1a\n" +
+	"\bprojects\x18\x01 \x03(\tR\bprojects\"Z\n" +
+	"\x13SetBuildingSettings\x12C\n" +
+	"\bsettings\x18\x01 \x01(\v2'.ruumble.foundation.v1.BuildingSettingsR\bsettings\"\x0e\n" +
+	"\fBoardCleanup\"\xb5\x02\n" +
+	"\vBoardImport\x121\n" +
+	"\x05posts\x18\x01 \x03(\v2\x1b.ruumble.foundation.v1.PostR\x05posts\x12.\n" +
+	"\x04pins\x18\x02 \x03(\v2\x1a.ruumble.store.v1.BoardPinR\x04pins\x127\n" +
+	"\x04gone\x18\x03 \x03(\v2#.ruumble.foundation.v1.ChannelStatsR\x04gone\x12E\n" +
+	"\tforgotten\x18\x04 \x03(\v2'.ruumble.foundation.v1.ForgottenProjectR\tforgotten\x12C\n" +
+	"\bsettings\x18\x05 \x01(\v2'.ruumble.foundation.v1.BuildingSettingsR\bsettingsB\xd0\x01\n" +
 	"\x14com.ruumble.store.v1B\n" +
 	"StoreProtoP\x01ZJgithub.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1;storev1\xa2\x02\x03RSX\xaa\x02\x10Ruumble.Store.V1\xca\x02\x10Ruumble\\Store\\V1\xe2\x02\x1cRuumble\\Store\\V1\\GPBMetadata\xea\x02\x12Ruumble::Store::V1b\x06proto3"
 
@@ -2651,44 +3730,62 @@ func file_ruumble_store_v1_store_proto_rawDescGZIP() []byte {
 	return file_ruumble_store_v1_store_proto_rawDescData
 }
 
-var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_ruumble_store_v1_store_proto_goTypes = []any{
-	(*Command)(nil),          // 0: ruumble.store.v1.Command
-	(*Actor)(nil),            // 1: ruumble.store.v1.Actor
-	(*CreateChannel)(nil),    // 2: ruumble.store.v1.CreateChannel
-	(*ACLEntry)(nil),         // 3: ruumble.store.v1.ACLEntry
-	(*ACLGroup)(nil),         // 4: ruumble.store.v1.ACLGroup
-	(*SetACL)(nil),           // 5: ruumble.store.v1.SetACL
-	(*UpdateChannel)(nil),    // 6: ruumble.store.v1.UpdateChannel
-	(*RemoveChannel)(nil),    // 7: ruumble.store.v1.RemoveChannel
-	(*RegisterUser)(nil),     // 8: ruumble.store.v1.RegisterUser
-	(*UpdateUser)(nil),       // 9: ruumble.store.v1.UpdateUser
-	(*UnregisterUser)(nil),   // 10: ruumble.store.v1.UnregisterUser
-	(*Ban)(nil),              // 11: ruumble.store.v1.Ban
-	(*SetBans)(nil),          // 12: ruumble.store.v1.SetBans
-	(*AddBan)(nil),           // 13: ruumble.store.v1.AddBan
-	(*ImportMurmur)(nil),     // 14: ruumble.store.v1.ImportMurmur
-	(*ImportedChannel)(nil),  // 15: ruumble.store.v1.ImportedChannel
-	(*ImportedUser)(nil),     // 16: ruumble.store.v1.ImportedUser
-	(*Result)(nil),           // 17: ruumble.store.v1.Result
-	(*SetStatus)(nil),        // 18: ruumble.store.v1.SetStatus
-	(*ClearStatus)(nil),      // 19: ruumble.store.v1.ClearStatus
-	(*PruneStatuses)(nil),    // 20: ruumble.store.v1.PruneStatuses
-	(*SetEquipment)(nil),     // 21: ruumble.store.v1.SetEquipment
-	(*Equipment)(nil),        // 22: ruumble.store.v1.Equipment
-	(*ChannelEquipment)(nil), // 23: ruumble.store.v1.ChannelEquipment
-	(*ImportEquipment)(nil),  // 24: ruumble.store.v1.ImportEquipment
-	(*TaskAsk)(nil),          // 25: ruumble.store.v1.TaskAsk
-	(*TaskAct)(nil),          // 26: ruumble.store.v1.TaskAct
-	(*TaskThank)(nil),        // 27: ruumble.store.v1.TaskThank
-	(*TaskClear)(nil),        // 28: ruumble.store.v1.TaskClear
-	(*TaskPrune)(nil),        // 29: ruumble.store.v1.TaskPrune
-	(*TaskMarkReminded)(nil), // 30: ruumble.store.v1.TaskMarkReminded
-	(*TaskImport)(nil),       // 31: ruumble.store.v1.TaskImport
-	(*v1.TaskRequest)(nil),   // 32: ruumble.foundation.v1.TaskRequest
-	(v1.TaskAction)(0),       // 33: ruumble.foundation.v1.TaskAction
-	(*v1.Person)(nil),        // 34: ruumble.foundation.v1.Person
-	(v1.ThanksMotif)(0),      // 35: ruumble.foundation.v1.ThanksMotif
+	(*Command)(nil),             // 0: ruumble.store.v1.Command
+	(*Actor)(nil),               // 1: ruumble.store.v1.Actor
+	(*CreateChannel)(nil),       // 2: ruumble.store.v1.CreateChannel
+	(*ACLEntry)(nil),            // 3: ruumble.store.v1.ACLEntry
+	(*ACLGroup)(nil),            // 4: ruumble.store.v1.ACLGroup
+	(*SetACL)(nil),              // 5: ruumble.store.v1.SetACL
+	(*UpdateChannel)(nil),       // 6: ruumble.store.v1.UpdateChannel
+	(*RemoveChannel)(nil),       // 7: ruumble.store.v1.RemoveChannel
+	(*RegisterUser)(nil),        // 8: ruumble.store.v1.RegisterUser
+	(*UpdateUser)(nil),          // 9: ruumble.store.v1.UpdateUser
+	(*UnregisterUser)(nil),      // 10: ruumble.store.v1.UnregisterUser
+	(*Ban)(nil),                 // 11: ruumble.store.v1.Ban
+	(*SetBans)(nil),             // 12: ruumble.store.v1.SetBans
+	(*AddBan)(nil),              // 13: ruumble.store.v1.AddBan
+	(*ImportMurmur)(nil),        // 14: ruumble.store.v1.ImportMurmur
+	(*ImportedChannel)(nil),     // 15: ruumble.store.v1.ImportedChannel
+	(*ImportedUser)(nil),        // 16: ruumble.store.v1.ImportedUser
+	(*Result)(nil),              // 17: ruumble.store.v1.Result
+	(*SetStatus)(nil),           // 18: ruumble.store.v1.SetStatus
+	(*ClearStatus)(nil),         // 19: ruumble.store.v1.ClearStatus
+	(*PruneStatuses)(nil),       // 20: ruumble.store.v1.PruneStatuses
+	(*SetEquipment)(nil),        // 21: ruumble.store.v1.SetEquipment
+	(*Equipment)(nil),           // 22: ruumble.store.v1.Equipment
+	(*ChannelEquipment)(nil),    // 23: ruumble.store.v1.ChannelEquipment
+	(*ImportEquipment)(nil),     // 24: ruumble.store.v1.ImportEquipment
+	(*TaskAsk)(nil),             // 25: ruumble.store.v1.TaskAsk
+	(*TaskAct)(nil),             // 26: ruumble.store.v1.TaskAct
+	(*TaskThank)(nil),           // 27: ruumble.store.v1.TaskThank
+	(*TaskClear)(nil),           // 28: ruumble.store.v1.TaskClear
+	(*TaskPrune)(nil),           // 29: ruumble.store.v1.TaskPrune
+	(*TaskMarkReminded)(nil),    // 30: ruumble.store.v1.TaskMarkReminded
+	(*TaskImport)(nil),          // 31: ruumble.store.v1.TaskImport
+	(*BoardPost)(nil),           // 32: ruumble.store.v1.BoardPost
+	(*BoardUpdate)(nil),         // 33: ruumble.store.v1.BoardUpdate
+	(*BoardDelete)(nil),         // 34: ruumble.store.v1.BoardDelete
+	(*BoardPin)(nil),            // 35: ruumble.store.v1.BoardPin
+	(*BoardUnpin)(nil),          // 36: ruumble.store.v1.BoardUnpin
+	(*BoardReact)(nil),          // 37: ruumble.store.v1.BoardReact
+	(*BoardClear)(nil),          // 38: ruumble.store.v1.BoardClear
+	(*BoardPrune)(nil),          // 39: ruumble.store.v1.BoardPrune
+	(*BoardMove)(nil),           // 40: ruumble.store.v1.BoardMove
+	(*BoardRemoveRooms)(nil),    // 41: ruumble.store.v1.BoardRemoveRooms
+	(*BoardForgetTickets)(nil),  // 42: ruumble.store.v1.BoardForgetTickets
+	(*SetBuildingSettings)(nil), // 43: ruumble.store.v1.SetBuildingSettings
+	(*BoardCleanup)(nil),        // 44: ruumble.store.v1.BoardCleanup
+	(*BoardImport)(nil),         // 45: ruumble.store.v1.BoardImport
+	(*v1.TaskRequest)(nil),      // 46: ruumble.foundation.v1.TaskRequest
+	(*v1.Post)(nil),             // 47: ruumble.foundation.v1.Post
+	(v1.TaskAction)(0),          // 48: ruumble.foundation.v1.TaskAction
+	(*v1.Person)(nil),           // 49: ruumble.foundation.v1.Person
+	(v1.ThanksMotif)(0),         // 50: ruumble.foundation.v1.ThanksMotif
+	(*v1.BuildingSettings)(nil), // 51: ruumble.foundation.v1.BuildingSettings
+	(*v1.ChannelStats)(nil),     // 52: ruumble.foundation.v1.ChannelStats
+	(*v1.ForgottenProject)(nil), // 53: ruumble.foundation.v1.ForgottenProject
 }
 var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	1,  // 0: ruumble.store.v1.Command.actor:type_name -> ruumble.store.v1.Actor
@@ -2714,31 +3811,54 @@ var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	29, // 20: ruumble.store.v1.Command.task_prune:type_name -> ruumble.store.v1.TaskPrune
 	30, // 21: ruumble.store.v1.Command.task_mark_reminded:type_name -> ruumble.store.v1.TaskMarkReminded
 	31, // 22: ruumble.store.v1.Command.task_import:type_name -> ruumble.store.v1.TaskImport
-	3,  // 23: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
-	4,  // 24: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 25: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
-	11, // 26: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
-	11, // 27: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
-	15, // 28: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
-	16, // 29: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
-	11, // 30: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
-	4,  // 31: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 32: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
-	32, // 33: ruumble.store.v1.Result.task_request:type_name -> ruumble.foundation.v1.TaskRequest
-	22, // 34: ruumble.store.v1.SetEquipment.equipment:type_name -> ruumble.store.v1.Equipment
-	22, // 35: ruumble.store.v1.ChannelEquipment.equipment:type_name -> ruumble.store.v1.Equipment
-	23, // 36: ruumble.store.v1.ImportEquipment.channels:type_name -> ruumble.store.v1.ChannelEquipment
-	32, // 37: ruumble.store.v1.TaskAsk.request:type_name -> ruumble.foundation.v1.TaskRequest
-	33, // 38: ruumble.store.v1.TaskAct.action:type_name -> ruumble.foundation.v1.TaskAction
-	34, // 39: ruumble.store.v1.TaskAct.actor:type_name -> ruumble.foundation.v1.Person
-	34, // 40: ruumble.store.v1.TaskThank.actor:type_name -> ruumble.foundation.v1.Person
-	35, // 41: ruumble.store.v1.TaskThank.motif:type_name -> ruumble.foundation.v1.ThanksMotif
-	32, // 42: ruumble.store.v1.TaskImport.requests:type_name -> ruumble.foundation.v1.TaskRequest
-	43, // [43:43] is the sub-list for method output_type
-	43, // [43:43] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	32, // 23: ruumble.store.v1.Command.board_post:type_name -> ruumble.store.v1.BoardPost
+	33, // 24: ruumble.store.v1.Command.board_update:type_name -> ruumble.store.v1.BoardUpdate
+	34, // 25: ruumble.store.v1.Command.board_delete:type_name -> ruumble.store.v1.BoardDelete
+	35, // 26: ruumble.store.v1.Command.board_pin:type_name -> ruumble.store.v1.BoardPin
+	36, // 27: ruumble.store.v1.Command.board_unpin:type_name -> ruumble.store.v1.BoardUnpin
+	37, // 28: ruumble.store.v1.Command.board_react:type_name -> ruumble.store.v1.BoardReact
+	38, // 29: ruumble.store.v1.Command.board_clear:type_name -> ruumble.store.v1.BoardClear
+	39, // 30: ruumble.store.v1.Command.board_prune:type_name -> ruumble.store.v1.BoardPrune
+	40, // 31: ruumble.store.v1.Command.board_move:type_name -> ruumble.store.v1.BoardMove
+	41, // 32: ruumble.store.v1.Command.board_remove_rooms:type_name -> ruumble.store.v1.BoardRemoveRooms
+	42, // 33: ruumble.store.v1.Command.board_forget_tickets:type_name -> ruumble.store.v1.BoardForgetTickets
+	43, // 34: ruumble.store.v1.Command.set_building_settings:type_name -> ruumble.store.v1.SetBuildingSettings
+	44, // 35: ruumble.store.v1.Command.board_cleanup:type_name -> ruumble.store.v1.BoardCleanup
+	45, // 36: ruumble.store.v1.Command.board_import:type_name -> ruumble.store.v1.BoardImport
+	3,  // 37: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
+	4,  // 38: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 39: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
+	11, // 40: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
+	11, // 41: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
+	15, // 42: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
+	16, // 43: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
+	11, // 44: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
+	4,  // 45: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 46: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
+	46, // 47: ruumble.store.v1.Result.task_request:type_name -> ruumble.foundation.v1.TaskRequest
+	47, // 48: ruumble.store.v1.Result.post:type_name -> ruumble.foundation.v1.Post
+	22, // 49: ruumble.store.v1.SetEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	22, // 50: ruumble.store.v1.ChannelEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	23, // 51: ruumble.store.v1.ImportEquipment.channels:type_name -> ruumble.store.v1.ChannelEquipment
+	46, // 52: ruumble.store.v1.TaskAsk.request:type_name -> ruumble.foundation.v1.TaskRequest
+	48, // 53: ruumble.store.v1.TaskAct.action:type_name -> ruumble.foundation.v1.TaskAction
+	49, // 54: ruumble.store.v1.TaskAct.actor:type_name -> ruumble.foundation.v1.Person
+	49, // 55: ruumble.store.v1.TaskThank.actor:type_name -> ruumble.foundation.v1.Person
+	50, // 56: ruumble.store.v1.TaskThank.motif:type_name -> ruumble.foundation.v1.ThanksMotif
+	46, // 57: ruumble.store.v1.TaskImport.requests:type_name -> ruumble.foundation.v1.TaskRequest
+	47, // 58: ruumble.store.v1.BoardPost.post:type_name -> ruumble.foundation.v1.Post
+	49, // 59: ruumble.store.v1.BoardReact.person:type_name -> ruumble.foundation.v1.Person
+	51, // 60: ruumble.store.v1.SetBuildingSettings.settings:type_name -> ruumble.foundation.v1.BuildingSettings
+	47, // 61: ruumble.store.v1.BoardImport.posts:type_name -> ruumble.foundation.v1.Post
+	35, // 62: ruumble.store.v1.BoardImport.pins:type_name -> ruumble.store.v1.BoardPin
+	52, // 63: ruumble.store.v1.BoardImport.gone:type_name -> ruumble.foundation.v1.ChannelStats
+	53, // 64: ruumble.store.v1.BoardImport.forgotten:type_name -> ruumble.foundation.v1.ForgottenProject
+	51, // 65: ruumble.store.v1.BoardImport.settings:type_name -> ruumble.foundation.v1.BuildingSettings
+	66, // [66:66] is the sub-list for method output_type
+	66, // [66:66] is the sub-list for method input_type
+	66, // [66:66] is the sub-list for extension type_name
+	66, // [66:66] is the sub-list for extension extendee
+	0,  // [0:66] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_store_v1_store_proto_init() }
@@ -2769,6 +3889,20 @@ func file_ruumble_store_v1_store_proto_init() {
 		(*Command_TaskPrune)(nil),
 		(*Command_TaskMarkReminded)(nil),
 		(*Command_TaskImport)(nil),
+		(*Command_BoardPost)(nil),
+		(*Command_BoardUpdate)(nil),
+		(*Command_BoardDelete)(nil),
+		(*Command_BoardPin)(nil),
+		(*Command_BoardUnpin)(nil),
+		(*Command_BoardReact)(nil),
+		(*Command_BoardClear)(nil),
+		(*Command_BoardPrune)(nil),
+		(*Command_BoardMove)(nil),
+		(*Command_BoardRemoveRooms)(nil),
+		(*Command_BoardForgetTickets)(nil),
+		(*Command_SetBuildingSettings)(nil),
+		(*Command_BoardCleanup)(nil),
+		(*Command_BoardImport)(nil),
 	}
 	file_ruumble_store_v1_store_proto_msgTypes[2].OneofWrappers = []any{}
 	file_ruumble_store_v1_store_proto_msgTypes[6].OneofWrappers = []any{}
@@ -2780,7 +3914,7 @@ func file_ruumble_store_v1_store_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_store_v1_store_proto_rawDesc), len(file_ruumble_store_v1_store_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   32,
+			NumMessages:   46,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

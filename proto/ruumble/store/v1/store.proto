@@ -5,6 +5,7 @@ syntax = "proto3";
 package ruumble.store.v1;
 
 import "ruumble/foundation/v1/board.proto";
+import "ruumble/foundation/v1/maintenance.proto";
 import "ruumble/foundation/v1/taskboard.proto";
 
 // One log entry: a command, stamped before Raft by the node that took the request. Applying it uses nothing else.
@@ -37,6 +38,20 @@ message Command {
     TaskPrune task_prune = 84;
     TaskMarkReminded task_mark_reminded = 85;
     TaskImport task_import = 86;
+    BoardPost board_post = 90;
+    BoardUpdate board_update = 91;
+    BoardDelete board_delete = 92;
+    BoardPin board_pin = 93;
+    BoardUnpin board_unpin = 94;
+    BoardReact board_react = 95;
+    BoardClear board_clear = 96;
+    BoardPrune board_prune = 97;
+    BoardMove board_move = 98;
+    BoardRemoveRooms board_remove_rooms = 99;
+    BoardForgetTickets board_forget_tickets = 100;
+    SetBuildingSettings set_building_settings = 101;
+    BoardCleanup board_cleanup = 102;
+    BoardImport board_import = 103;
   }
 }
 
@@ -200,6 +215,10 @@ message Result {
   ruumble.foundation.v1.TaskRequest task_request = 6;
   // With error: "not-found", "forbidden" or "invalid" for a task board command the rules refuse.
   string code = 7;
+  // The board post a command made or changed.
+  ruumble.foundation.v1.Post post = 8;
+  // Posts a board command removed or moved.
+  uint32 posts = 9;
 }
 
 // Sets the actor's status (ADR-0018 in the server). The text is already one line with single spaces; the node that
@@ -276,4 +295,87 @@ message TaskMarkReminded {
 // The service's taskboard.json, once, into a store without requests (ADR-0038).
 message TaskImport {
   repeated ruumble.foundation.v1.TaskRequest requests = 1;
+}
+
+// The board (server ADR-0011, ADR-0014). The node that took the request checked who acts against the live state and
+// built what needs it (a copy's content and origin, the rooms that are no longer rooms); applying checks the rest.
+
+// A new post, complete: id, channel, content, author, times stamped by the node. A copy carries copied_from.
+message BoardPost {
+  ruumble.foundation.v1.Post post = 1;
+  // A copy: the event says so.
+  bool copy = 2;
+}
+
+message BoardUpdate {
+  string id = 1;
+  string text = 2;
+  string language = 3;
+  // The post's updated_at the edit was made on; refused when it changed meanwhile.
+  int64 version = 4;
+  string editor_name = 5;
+}
+
+message BoardDelete {
+  string id = 1;
+}
+
+message BoardPin {
+  uint32 channel_id = 1;
+  string post_id = 2;
+  string title = 3;
+  string by_name = 4;
+}
+
+message BoardUnpin {
+  uint32 channel_id = 1;
+}
+
+message BoardReact {
+  string post_id = 1;
+  string kind = 2;
+  ruumble.foundation.v1.Person person = 3;
+  bool on = 4;
+}
+
+message BoardClear {
+  uint32 channel_id = 1;
+}
+
+// Removes the posts of a room created before proposed_at_unix_ms minus days.
+message BoardPrune {
+  uint32 channel_id = 1;
+  uint32 days = 2;
+}
+
+message BoardMove {
+  uint32 from_channel_id = 1;
+  uint32 to_channel_id = 2;
+  // Name of the source room, for the event.
+  string from_name = 3;
+}
+
+// Removes every post of these channels; the node checked they are no longer rooms.
+message BoardRemoveRooms {
+  repeated uint32 channel_ids = 1;
+}
+
+message BoardForgetTickets {
+  repeated string projects = 1;
+}
+
+message SetBuildingSettings {
+  ruumble.foundation.v1.BuildingSettings settings = 1;
+}
+
+// Retention, removed rooms after the grace, and the quota; proposed by the leader.
+message BoardCleanup {}
+
+// The service's board.sqlite, once, into a store without posts (ADR-0038).
+message BoardImport {
+  repeated ruumble.foundation.v1.Post posts = 1;
+  repeated BoardPin pins = 2;
+  repeated ruumble.foundation.v1.ChannelStats gone = 3;
+  repeated ruumble.foundation.v1.ForgottenProject forgotten = 4;
+  ruumble.foundation.v1.BuildingSettings settings = 5;
 }

@@ -151,3 +151,9 @@ func (s *Store) Equipment() (map[uint32]Equipment, error) {
 	}
 	return out, rows.Err()
 }
+
+// IsRoom says whether a channel is a room with a board: not temporary, on a floor (the server's isBoardRoom).
+func IsRoom(chs map[uint32]Channel, id uint32) bool {
+	c, ok := chs[id]
+	return ok && c.Parent != Root && RoomOrFloor(chs, id)
+}

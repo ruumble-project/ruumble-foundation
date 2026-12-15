@@ -66,6 +66,8 @@ type Change struct {
 	// Tasks says task board requests changed; TaskEvents is what happened, for the Watch.
 	Tasks      bool
 	TaskEvents []*foundationv1.TaskEvent
+	// BoardEvents is what happened on boards, for the Watch.
+	BoardEvents []*foundationv1.BoardEvent
 }
 
 // Store is one node's store.
@@ -112,7 +114,7 @@ func (s *Store) open() error {
 		return err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema + statusesSchema + equipmentSchema + tasksSchema); err != nil {
+	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema + statusesSchema + equipmentSchema + tasksSchema + boardSchema); err != nil {
 		db.Close()
 		return fmt.Errorf("store %s: %w", s.path, err)
 	}
@@ -265,7 +267,7 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 	s.mu.Unlock()
 	// The node hears of the change before anyone waiting for this entry goes on, so a command's caller finds its
 	// effect already in place.
-	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Statuses || change.Equipment || change.Tasks || change.Reset) {
+	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Statuses || change.Equipment || change.Tasks || len(change.BoardEvents) > 0 || change.Reset) {
 		watch(change)
 	}
 	s.mu.Lock()
@@ -281,7 +283,7 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 	case *storev1.Command_UpdateChannel:
 		return updateChannel(tx, c.UpdateChannel)
 	case *storev1.Command_RemoveChannel:
-		return removeChannel(tx, c.RemoveChannel)
+		return removeChannel(tx, cmd.ProposedAtUnixMs, c.RemoveChannel)
 	case *storev1.Command_RegisterUser:
 		return registerUser(tx, c.RegisterUser)
 	case *storev1.Command_UpdateUser:
@@ -320,6 +322,32 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return taskMarkReminded(tx, c.TaskMarkReminded)
 	case *storev1.Command_TaskImport:
 		return taskImport(tx, c.TaskImport)
+	case *storev1.Command_BoardPost:
+		return boardPost(tx, cmd, c.BoardPost)
+	case *storev1.Command_BoardUpdate:
+		return boardUpdate(tx, cmd, c.BoardUpdate)
+	case *storev1.Command_BoardDelete:
+		return boardDelete(tx, cmd, c.BoardDelete)
+	case *storev1.Command_BoardPin:
+		return boardPin(tx, cmd, c.BoardPin)
+	case *storev1.Command_BoardUnpin:
+		return boardUnpin(tx, cmd, c.BoardUnpin)
+	case *storev1.Command_BoardReact:
+		return boardReact(tx, cmd, c.BoardReact)
+	case *storev1.Command_BoardClear:
+		return boardClear(tx, cmd, c.BoardClear)
+	case *storev1.Command_BoardPrune:
+		return boardPrune(tx, cmd, c.BoardPrune)
+	case *storev1.Command_BoardMove:
+		return boardMove(tx, cmd, c.BoardMove)
+	case *storev1.Command_BoardRemoveRooms:
+		return boardRemoveRooms(tx, cmd, c.BoardRemoveRooms)
+	case *storev1.Command_BoardForgetTickets:
+		return boardForgetTickets(tx, cmd, c.BoardForgetTickets)
+	case *storev1.Command_SetBuildingSettings:
+		return setBuildingSettings(tx, c.SetBuildingSettings)
+	case *storev1.Command_BoardCleanup:
+		return boardCleanup(tx, cmd)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)
@@ -477,7 +505,7 @@ func updateChannel(tx *sql.Tx, c *storev1.UpdateChannel) (*storev1.Result, Chang
 	return &storev1.Result{}, change, nil
 }
 
-func removeChannel(tx *sql.Tx, c *storev1.RemoveChannel) (*storev1.Result, Change, error) {
+func removeChannel(tx *sql.Tx, at int64, c *storev1.RemoveChannel) (*storev1.Result, Change, error) {
 	if c.ChannelId == Root {
 		return nil, Change{}, refuse("the root channel cannot be removed")
 	}
@@ -528,6 +556,11 @@ func removeChannel(tx *sql.Tx, c *storev1.RemoveChannel) (*storev1.Result, Chang
 		}
 		rows.Close()
 		if _, err := tx.Exec(`DELETE FROM links WHERE a = ? OR b = ?`, id, id); err != nil {
+			return nil, Change{}, err
+		}
+		if gone, err := channel(tx, id); err != nil {
+			return nil, Change{}, err
+		} else if err := boardGone(tx, gone, at); err != nil {
 			return nil, Change{}, err
 		}
 		if _, err := tx.Exec(`DELETE FROM channels WHERE id = ?`, id); err != nil {

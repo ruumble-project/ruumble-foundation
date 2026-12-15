@@ -230,7 +230,15 @@ func serve() error {
 		if err != nil {
 			return err
 		}
-		acfg := api.Config{Live: srv, State: cfg.State.(api.State), Sessions: srv, Blobs: blobs, Applied: st.Applied, Version: build(), Log: log}
+		// Every node keeps only the files posts refer to; a file nobody pinned goes after an hour (ADR-0038).
+		go sweepBlobs(ctx, blobs, st, log)
+		acfg := api.Config{Live: srv, State: cfg.State.(api.State), Sessions: srv, Blobs: blobs, Board: st,
+			MaxBlob: func() uint64 {
+				if s, err := st.Settings(); err == nil {
+					return uint64(s.MaxFileMb) << 20
+				}
+				return 10 << 20
+			}, Applied: st.Applied, Version: build(), Log: log}
 		if raftNode != nil {
 			acfg.Term = raftNode.Term
 		}
@@ -471,8 +479,9 @@ func importMurmur(ctx context.Context, path string, state voice.State, log *slog
 }
 
 // housekeeping has the stored state forget what it keeps only for a while, on the node that leads (or a node alone):
-// every 5 minutes done task board requests whose channel's clear_days have passed, every hour people without a
-// status whose entry has not changed for 90 days (ADR-0038; ADR-0031 open question 4).
+// every 5 minutes done task board requests whose channel's clear_days have passed; every hour people without a
+// status whose entry has not changed for 90 days, and the board's retention, removed rooms and quota (ADR-0038;
+// ADR-0031 open question 4).
 func housekeeping(ctx context.Context, state voice.State, leads func() bool, log *slog.Logger) {
 	t := time.NewTicker(5 * time.Minute)
 	defer t.Stop()
@@ -497,6 +506,31 @@ func housekeeping(ctx context.Context, state voice.State, leads func() bool, log
 		run("task board", &storev1.Command{Command: &storev1.Command_TaskPrune{TaskPrune: &storev1.TaskPrune{}}})
 		if tick%12 == 0 {
 			run("statuses", &storev1.Command{Command: &storev1.Command_PruneStatuses{PruneStatuses: &storev1.PruneStatuses{}}})
+			run("board", &storev1.Command{Command: &storev1.Command_BoardCleanup{BoardCleanup: &storev1.BoardCleanup{}}})
+		}
+	}
+}
+
+// sweepBlobs removes, every hour, the files no post refers to that are older than an hour. Each node does it for its
+// own files: they are outside Raft.
+func sweepBlobs(ctx context.Context, blobs *blob.Store, st *store.Store, log *slog.Logger) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		refs, err := st.BlobRefs()
+		if err != nil {
+			log.Warn("files", "err", err)
+			continue
+		}
+		if n, err := blobs.Sweep(func(h string) bool { return refs[h] }, time.Now().Add(-time.Hour)); err != nil {
+			log.Warn("files", "err", err)
+		} else if n > 0 {
+			log.Info("files nobody refers to removed", "files", n)
 		}
 	}
 }

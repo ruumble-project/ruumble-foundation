@@ -34,6 +34,8 @@ type Config struct {
 	State State
 	// Sessions answers who is connected with which permissions; needed by commands that check one.
 	Sessions Sessions
+	// Board is what the board and the building settings read of the stored state; nil: not served.
+	Board BoardState
 	// Blobs are the node's files; nil: BlobService is not served.
 	Blobs *blob.Store
 	// MaxBlob is the largest file the building takes; 10 MB when nil.
@@ -81,6 +83,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle(foundationv1connect.NewEquipmentServiceHandler(&equipment{s}))
 	mux.Handle(foundationv1connect.NewTaskBoardServiceHandler(&tasks{s}))
 	mux.Handle(foundationv1connect.NewBlobServiceHandler(&blobs{s}))
+	bd := &board{s}
+	mux.Handle(foundationv1connect.NewBoardServiceHandler(bd))
+	mux.Handle(foundationv1connect.NewMaintenanceServiceHandler(&maintenance{bd}))
 	return mux
 }
 
@@ -168,6 +173,14 @@ func (l *live) Watch(ctx context.Context, req *connect.Request[foundationv1.Watc
 		events, stopEvents = ev.TaskEvents()
 		defer stopEvents()
 	}
+	var boardEvents <-chan *foundationv1.BoardEvent
+	if ev, ok := cfg.Live.(interface {
+		BoardEvents() (<-chan *foundationv1.BoardEvent, func())
+	}); ok {
+		var stopBoard func()
+		boardEvents, stopBoard = ev.BoardEvents()
+		defer stopBoard()
+	}
 	refresh := time.NewTicker(cfg.Refresh)
 	defer refresh.Stop()
 	var last *foundationv1.Snapshot
@@ -186,6 +199,11 @@ func (l *live) Watch(ctx context.Context, req *connect.Request[foundationv1.Watc
 		case <-ctx.Done():
 			return nil
 		case <-refresh.C:
+			continue
+		case e := <-boardEvents:
+			if err := stream.Send(&foundationv1.WatchResponse{Position: l.s.position(), Event: &foundationv1.WatchResponse_BoardEvent{BoardEvent: e}}); err != nil {
+				return err
+			}
 			continue
 		case e := <-events:
 			if err := stream.Send(&foundationv1.WatchResponse{Position: l.s.position(), Event: &foundationv1.WatchResponse_TaskEvent{TaskEvent: e}}); err != nil {

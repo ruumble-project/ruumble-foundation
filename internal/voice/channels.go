@@ -189,6 +189,14 @@ func (s *Server) StoreChanged(ch store.Change) {
 	for _, e := range ch.TaskEvents {
 		s.taskEvent(e)
 	}
+	for _, e := range ch.BoardEvents {
+		for w := range s.boardWatchers {
+			select {
+			case w <- e:
+			default:
+			}
+		}
+	}
 	if !ch.Reset {
 		// Permissions follow every change: ACLs, groups, channels, registrations (Section 14). After a change to
 		// ACLs every client learns again which channels it may enter (7.2, step 9).

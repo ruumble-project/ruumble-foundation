@@ -339,3 +339,20 @@ func (s *Server) Connected(certHash string) (string, bool) {
 	}
 	return "", false
 }
+
+// BoardEvents returns a channel that receives what happens on the boards, and a function to stop receiving; a reader
+// 64 events behind loses the oldest.
+func (s *Server) BoardEvents() (<-chan *foundationv1.BoardEvent, func()) {
+	ch := make(chan *foundationv1.BoardEvent, 64)
+	s.mu.Lock()
+	if s.boardWatchers == nil {
+		s.boardWatchers = map[chan *foundationv1.BoardEvent]bool{}
+	}
+	s.boardWatchers[ch] = true
+	s.mu.Unlock()
+	return ch, func() {
+		s.mu.Lock()
+		delete(s.boardWatchers, ch)
+		s.mu.Unlock()
+	}
+}
