@@ -17,6 +17,7 @@ import (
 
 	foundationv1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1"
 	"github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1/foundationv1connect"
+	"github.com/ruumble-project/ruumble-foundation/internal/blob"
 )
 
 // Live is what the API reads of the voice server.
@@ -33,6 +34,10 @@ type Config struct {
 	State State
 	// Sessions answers who is connected with which permissions; needed by commands that check one.
 	Sessions Sessions
+	// Blobs are the node's files; nil: BlobService is not served.
+	Blobs *blob.Store
+	// MaxBlob is the largest file the building takes; 10 MB when nil.
+	MaxBlob func() uint64
 	// Now is the clock reads compare expiry times with; time.Now when nil.
 	Now func() time.Time
 	// Term is the Raft term, nil on a node without Raft.
@@ -75,6 +80,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle(foundationv1connect.NewStatusServiceHandler(&status{s}))
 	mux.Handle(foundationv1connect.NewEquipmentServiceHandler(&equipment{s}))
 	mux.Handle(foundationv1connect.NewTaskBoardServiceHandler(&tasks{s}))
+	mux.Handle(foundationv1connect.NewBlobServiceHandler(&blobs{s}))
 	return mux
 }
 

@@ -1,0 +1,54 @@
+// Files stored by content hash on every node (ADR-0029, ADR-0031, ADR-0038). Draft.
+//
+// A file is only bytes; type, name and image size belong to the post that refers to it. Files are kept outside Raft,
+// under the node's data directory; a file no post refers to is dropped after an hour. In a cluster a node that lacks
+// a file fetches it from a peer (follows with the cluster).
+syntax = "proto3";
+
+package ruumble.foundation.v1;
+
+import "ruumble/foundation/v1/common.proto";
+
+service BlobService {
+  // Upload a file in chunks; the first message carries the header. Answered with the content hash once all bytes
+  // are stored. resource_exhausted when more arrives than announced or than the building's largest file
+  // (maintenance setting), invalid_argument when fewer arrive than announced.
+  rpc PutBlob(stream PutBlobRequest) returns (PutBlobResponse);
+  // Download a file by hash in chunks of at most 64 KiB, after the info. not_found for a file the node does not hold.
+  rpc GetBlob(GetBlobRequest) returns (stream GetBlobResponse);
+}
+
+message BlobHeader {
+  // The person uploading; only the service may upload, and it names them for the log.
+  Actor actor = 1;
+  // Announced size in bytes.
+  uint64 size = 2;
+}
+
+message PutBlobRequest {
+  oneof part {
+    BlobHeader header = 1;
+    bytes chunk = 2;
+  }
+}
+
+message PutBlobResponse {
+  // SHA-256 of the content, hex encoded.
+  string hash = 1;
+  uint64 size = 2;
+}
+
+message GetBlobRequest {
+  string hash = 1;
+}
+
+message BlobInfo {
+  uint64 size = 1;
+}
+
+message GetBlobResponse {
+  oneof part {
+    BlobInfo info = 1;
+    bytes chunk = 2;
+  }
+}

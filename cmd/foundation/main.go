@@ -46,6 +46,7 @@ import (
 
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/api"
+	"github.com/ruumble-project/ruumble-foundation/internal/blob"
 	"github.com/ruumble-project/ruumble-foundation/internal/certs"
 	"github.com/ruumble-project/ruumble-foundation/internal/consensus"
 	"github.com/ruumble-project/ruumble-foundation/internal/mesh"
@@ -225,7 +226,11 @@ func serve() error {
 		return nil
 	}
 	if *apiSocket != "" {
-		acfg := api.Config{Live: srv, State: cfg.State.(api.State), Sessions: srv, Applied: st.Applied, Version: build(), Log: log}
+		blobs, err := blob.Open(filepath.Join(*dataDir, "blobs"))
+		if err != nil {
+			return err
+		}
+		acfg := api.Config{Live: srv, State: cfg.State.(api.State), Sessions: srv, Blobs: blobs, Applied: st.Applied, Version: build(), Log: log}
 		if raftNode != nil {
 			acfg.Term = raftNode.Term
 		}
