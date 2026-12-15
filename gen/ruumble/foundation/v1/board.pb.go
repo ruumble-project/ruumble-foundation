@@ -2733,8 +2733,10 @@ type ImportBoardRequest struct {
 	Pins           []*Pin   `protobuf:"bytes,2,rep,name=pins,proto3" json:"pins,omitempty"`
 	PinsChannelIds []uint32 `protobuf:"varint,3,rep,packed,name=pins_channel_ids,json=pinsChannelIds,proto3" json:"pins_channel_ids,omitempty"`
 	// Rooms removed while they had posts.
-	Gone          []*ChannelStats     `protobuf:"bytes,4,rep,name=gone,proto3" json:"gone,omitempty"`
-	Forgotten     []*ForgottenProject `protobuf:"bytes,5,rep,name=forgotten,proto3" json:"forgotten,omitempty"`
+	Gone      []*ChannelStats     `protobuf:"bytes,4,rep,name=gone,proto3" json:"gone,omitempty"`
+	Forgotten []*ForgottenProject `protobuf:"bytes,5,rep,name=forgotten,proto3" json:"forgotten,omitempty"`
+	// The building settings the service kept; unset: the defaults stay.
+	Settings      *BuildingSettings `protobuf:"bytes,6,opt,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2804,6 +2806,13 @@ func (x *ImportBoardRequest) GetForgotten() []*ForgottenProject {
 	return nil
 }
 
+func (x *ImportBoardRequest) GetSettings() *BuildingSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
 type ImportBoardResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Position      *Position              `protobuf:"bytes,1,opt,name=position,proto3" json:"position,omitempty"`
@@ -2860,7 +2869,7 @@ var File_ruumble_foundation_v1_board_proto protoreflect.FileDescriptor
 
 const file_ruumble_foundation_v1_board_proto_rawDesc = "" +
 	"\n" +
-	"!ruumble/foundation/v1/board.proto\x12\x15ruumble.foundation.v1\x1a\"ruumble/foundation/v1/common.proto\"9\n" +
+	"!ruumble/foundation/v1/board.proto\x12\x15ruumble.foundation.v1\x1a\"ruumble/foundation/v1/common.proto\x1a'ruumble/foundation/v1/maintenance.proto\"9\n" +
 	"\x06Person\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\x93\x01\n" +
@@ -3059,13 +3068,14 @@ const file_ruumble_foundation_v1_board_proto_rawDesc = "" +
 	"\x05posts\x18\x02 \x01(\rR\x05posts\"j\n" +
 	"\x15ForgetTicketsResponse\x12;\n" +
 	"\bposition\x18\x01 \x01(\v2\x1f.ruumble.foundation.v1.PositionR\bposition\x12\x14\n" +
-	"\x05posts\x18\x02 \x01(\rR\x05posts\"\xa1\x02\n" +
+	"\x05posts\x18\x02 \x01(\rR\x05posts\"\xe6\x02\n" +
 	"\x12ImportBoardRequest\x121\n" +
 	"\x05posts\x18\x01 \x03(\v2\x1b.ruumble.foundation.v1.PostR\x05posts\x12.\n" +
 	"\x04pins\x18\x02 \x03(\v2\x1a.ruumble.foundation.v1.PinR\x04pins\x12(\n" +
 	"\x10pins_channel_ids\x18\x03 \x03(\rR\x0epinsChannelIds\x127\n" +
 	"\x04gone\x18\x04 \x03(\v2#.ruumble.foundation.v1.ChannelStatsR\x04gone\x12E\n" +
-	"\tforgotten\x18\x05 \x03(\v2'.ruumble.foundation.v1.ForgottenProjectR\tforgotten\"h\n" +
+	"\tforgotten\x18\x05 \x03(\v2'.ruumble.foundation.v1.ForgottenProjectR\tforgotten\x12C\n" +
+	"\bsettings\x18\x06 \x01(\v2'.ruumble.foundation.v1.BuildingSettingsR\bsettings\"h\n" +
 	"\x13ImportBoardResponse\x12;\n" +
 	"\bposition\x18\x01 \x01(\v2\x1f.ruumble.foundation.v1.PositionR\bposition\x12\x14\n" +
 	"\x05posts\x18\x02 \x01(\rR\x05posts*v\n" +
@@ -3164,6 +3174,7 @@ var file_ruumble_foundation_v1_board_proto_goTypes = []any{
 	(*ImportBoardResponse)(nil),   // 46: ruumble.foundation.v1.ImportBoardResponse
 	(*Position)(nil),              // 47: ruumble.foundation.v1.Position
 	(*Actor)(nil),                 // 48: ruumble.foundation.v1.Actor
+	(*BuildingSettings)(nil),      // 49: ruumble.foundation.v1.BuildingSettings
 }
 var file_ruumble_foundation_v1_board_proto_depIdxs = []int32{
 	2,  // 0: ruumble.foundation.v1.Reaction.person:type_name -> ruumble.foundation.v1.Person
@@ -3221,46 +3232,47 @@ var file_ruumble_foundation_v1_board_proto_depIdxs = []int32{
 	7,  // 52: ruumble.foundation.v1.ImportBoardRequest.pins:type_name -> ruumble.foundation.v1.Pin
 	18, // 53: ruumble.foundation.v1.ImportBoardRequest.gone:type_name -> ruumble.foundation.v1.ChannelStats
 	15, // 54: ruumble.foundation.v1.ImportBoardRequest.forgotten:type_name -> ruumble.foundation.v1.ForgottenProject
-	47, // 55: ruumble.foundation.v1.ImportBoardResponse.position:type_name -> ruumble.foundation.v1.Position
-	9,  // 56: ruumble.foundation.v1.BoardService.ListPosts:input_type -> ruumble.foundation.v1.ListPostsRequest
-	11, // 57: ruumble.foundation.v1.BoardService.GetPost:input_type -> ruumble.foundation.v1.GetPostRequest
-	13, // 58: ruumble.foundation.v1.BoardService.TicketSources:input_type -> ruumble.foundation.v1.TicketSourcesRequest
-	17, // 59: ruumble.foundation.v1.BoardService.BoardStats:input_type -> ruumble.foundation.v1.BoardStatsRequest
-	21, // 60: ruumble.foundation.v1.BoardService.CreatePost:input_type -> ruumble.foundation.v1.CreatePostRequest
-	23, // 61: ruumble.foundation.v1.BoardService.CopyPost:input_type -> ruumble.foundation.v1.CopyPostRequest
-	25, // 62: ruumble.foundation.v1.BoardService.UpdatePost:input_type -> ruumble.foundation.v1.UpdatePostRequest
-	27, // 63: ruumble.foundation.v1.BoardService.DeletePost:input_type -> ruumble.foundation.v1.DeletePostRequest
-	29, // 64: ruumble.foundation.v1.BoardService.PinPost:input_type -> ruumble.foundation.v1.PinPostRequest
-	31, // 65: ruumble.foundation.v1.BoardService.UnpinPost:input_type -> ruumble.foundation.v1.UnpinPostRequest
-	33, // 66: ruumble.foundation.v1.BoardService.React:input_type -> ruumble.foundation.v1.ReactRequest
-	35, // 67: ruumble.foundation.v1.BoardService.ClearRoom:input_type -> ruumble.foundation.v1.ClearRoomRequest
-	36, // 68: ruumble.foundation.v1.BoardService.PruneRoom:input_type -> ruumble.foundation.v1.PruneRoomRequest
-	37, // 69: ruumble.foundation.v1.BoardService.MoveRoom:input_type -> ruumble.foundation.v1.MoveRoomRequest
-	38, // 70: ruumble.foundation.v1.BoardService.RemoveRooms:input_type -> ruumble.foundation.v1.RemoveRoomsRequest
-	39, // 71: ruumble.foundation.v1.BoardService.ForgetTickets:input_type -> ruumble.foundation.v1.ForgetTicketsRequest
-	45, // 72: ruumble.foundation.v1.BoardService.ImportBoard:input_type -> ruumble.foundation.v1.ImportBoardRequest
-	10, // 73: ruumble.foundation.v1.BoardService.ListPosts:output_type -> ruumble.foundation.v1.ListPostsResponse
-	12, // 74: ruumble.foundation.v1.BoardService.GetPost:output_type -> ruumble.foundation.v1.GetPostResponse
-	16, // 75: ruumble.foundation.v1.BoardService.TicketSources:output_type -> ruumble.foundation.v1.TicketSourcesResponse
-	20, // 76: ruumble.foundation.v1.BoardService.BoardStats:output_type -> ruumble.foundation.v1.BoardStatsResponse
-	22, // 77: ruumble.foundation.v1.BoardService.CreatePost:output_type -> ruumble.foundation.v1.CreatePostResponse
-	24, // 78: ruumble.foundation.v1.BoardService.CopyPost:output_type -> ruumble.foundation.v1.CopyPostResponse
-	26, // 79: ruumble.foundation.v1.BoardService.UpdatePost:output_type -> ruumble.foundation.v1.UpdatePostResponse
-	28, // 80: ruumble.foundation.v1.BoardService.DeletePost:output_type -> ruumble.foundation.v1.DeletePostResponse
-	30, // 81: ruumble.foundation.v1.BoardService.PinPost:output_type -> ruumble.foundation.v1.PinPostResponse
-	32, // 82: ruumble.foundation.v1.BoardService.UnpinPost:output_type -> ruumble.foundation.v1.UnpinPostResponse
-	34, // 83: ruumble.foundation.v1.BoardService.React:output_type -> ruumble.foundation.v1.ReactResponse
-	40, // 84: ruumble.foundation.v1.BoardService.ClearRoom:output_type -> ruumble.foundation.v1.ClearRoomResponse
-	41, // 85: ruumble.foundation.v1.BoardService.PruneRoom:output_type -> ruumble.foundation.v1.PruneRoomResponse
-	42, // 86: ruumble.foundation.v1.BoardService.MoveRoom:output_type -> ruumble.foundation.v1.MoveRoomResponse
-	43, // 87: ruumble.foundation.v1.BoardService.RemoveRooms:output_type -> ruumble.foundation.v1.RemoveRoomsResponse
-	44, // 88: ruumble.foundation.v1.BoardService.ForgetTickets:output_type -> ruumble.foundation.v1.ForgetTicketsResponse
-	46, // 89: ruumble.foundation.v1.BoardService.ImportBoard:output_type -> ruumble.foundation.v1.ImportBoardResponse
-	73, // [73:90] is the sub-list for method output_type
-	56, // [56:73] is the sub-list for method input_type
-	56, // [56:56] is the sub-list for extension type_name
-	56, // [56:56] is the sub-list for extension extendee
-	0,  // [0:56] is the sub-list for field type_name
+	49, // 55: ruumble.foundation.v1.ImportBoardRequest.settings:type_name -> ruumble.foundation.v1.BuildingSettings
+	47, // 56: ruumble.foundation.v1.ImportBoardResponse.position:type_name -> ruumble.foundation.v1.Position
+	9,  // 57: ruumble.foundation.v1.BoardService.ListPosts:input_type -> ruumble.foundation.v1.ListPostsRequest
+	11, // 58: ruumble.foundation.v1.BoardService.GetPost:input_type -> ruumble.foundation.v1.GetPostRequest
+	13, // 59: ruumble.foundation.v1.BoardService.TicketSources:input_type -> ruumble.foundation.v1.TicketSourcesRequest
+	17, // 60: ruumble.foundation.v1.BoardService.BoardStats:input_type -> ruumble.foundation.v1.BoardStatsRequest
+	21, // 61: ruumble.foundation.v1.BoardService.CreatePost:input_type -> ruumble.foundation.v1.CreatePostRequest
+	23, // 62: ruumble.foundation.v1.BoardService.CopyPost:input_type -> ruumble.foundation.v1.CopyPostRequest
+	25, // 63: ruumble.foundation.v1.BoardService.UpdatePost:input_type -> ruumble.foundation.v1.UpdatePostRequest
+	27, // 64: ruumble.foundation.v1.BoardService.DeletePost:input_type -> ruumble.foundation.v1.DeletePostRequest
+	29, // 65: ruumble.foundation.v1.BoardService.PinPost:input_type -> ruumble.foundation.v1.PinPostRequest
+	31, // 66: ruumble.foundation.v1.BoardService.UnpinPost:input_type -> ruumble.foundation.v1.UnpinPostRequest
+	33, // 67: ruumble.foundation.v1.BoardService.React:input_type -> ruumble.foundation.v1.ReactRequest
+	35, // 68: ruumble.foundation.v1.BoardService.ClearRoom:input_type -> ruumble.foundation.v1.ClearRoomRequest
+	36, // 69: ruumble.foundation.v1.BoardService.PruneRoom:input_type -> ruumble.foundation.v1.PruneRoomRequest
+	37, // 70: ruumble.foundation.v1.BoardService.MoveRoom:input_type -> ruumble.foundation.v1.MoveRoomRequest
+	38, // 71: ruumble.foundation.v1.BoardService.RemoveRooms:input_type -> ruumble.foundation.v1.RemoveRoomsRequest
+	39, // 72: ruumble.foundation.v1.BoardService.ForgetTickets:input_type -> ruumble.foundation.v1.ForgetTicketsRequest
+	45, // 73: ruumble.foundation.v1.BoardService.ImportBoard:input_type -> ruumble.foundation.v1.ImportBoardRequest
+	10, // 74: ruumble.foundation.v1.BoardService.ListPosts:output_type -> ruumble.foundation.v1.ListPostsResponse
+	12, // 75: ruumble.foundation.v1.BoardService.GetPost:output_type -> ruumble.foundation.v1.GetPostResponse
+	16, // 76: ruumble.foundation.v1.BoardService.TicketSources:output_type -> ruumble.foundation.v1.TicketSourcesResponse
+	20, // 77: ruumble.foundation.v1.BoardService.BoardStats:output_type -> ruumble.foundation.v1.BoardStatsResponse
+	22, // 78: ruumble.foundation.v1.BoardService.CreatePost:output_type -> ruumble.foundation.v1.CreatePostResponse
+	24, // 79: ruumble.foundation.v1.BoardService.CopyPost:output_type -> ruumble.foundation.v1.CopyPostResponse
+	26, // 80: ruumble.foundation.v1.BoardService.UpdatePost:output_type -> ruumble.foundation.v1.UpdatePostResponse
+	28, // 81: ruumble.foundation.v1.BoardService.DeletePost:output_type -> ruumble.foundation.v1.DeletePostResponse
+	30, // 82: ruumble.foundation.v1.BoardService.PinPost:output_type -> ruumble.foundation.v1.PinPostResponse
+	32, // 83: ruumble.foundation.v1.BoardService.UnpinPost:output_type -> ruumble.foundation.v1.UnpinPostResponse
+	34, // 84: ruumble.foundation.v1.BoardService.React:output_type -> ruumble.foundation.v1.ReactResponse
+	40, // 85: ruumble.foundation.v1.BoardService.ClearRoom:output_type -> ruumble.foundation.v1.ClearRoomResponse
+	41, // 86: ruumble.foundation.v1.BoardService.PruneRoom:output_type -> ruumble.foundation.v1.PruneRoomResponse
+	42, // 87: ruumble.foundation.v1.BoardService.MoveRoom:output_type -> ruumble.foundation.v1.MoveRoomResponse
+	43, // 88: ruumble.foundation.v1.BoardService.RemoveRooms:output_type -> ruumble.foundation.v1.RemoveRoomsResponse
+	44, // 89: ruumble.foundation.v1.BoardService.ForgetTickets:output_type -> ruumble.foundation.v1.ForgetTicketsResponse
+	46, // 90: ruumble.foundation.v1.BoardService.ImportBoard:output_type -> ruumble.foundation.v1.ImportBoardResponse
+	74, // [74:91] is the sub-list for method output_type
+	57, // [57:74] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_foundation_v1_board_proto_init() }
@@ -3269,6 +3281,7 @@ func file_ruumble_foundation_v1_board_proto_init() {
 		return
 	}
 	file_ruumble_foundation_v1_common_proto_init()
+	file_ruumble_foundation_v1_maintenance_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

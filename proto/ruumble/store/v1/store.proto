@@ -325,6 +325,8 @@ message BoardPin {
   string post_id = 2;
   string title = 3;
   string by_name = 4;
+  // Import only: when it was pinned. A command is stamped with proposed_at_unix_ms instead.
+  int64 at_unix_ms = 5;
 }
 
 message BoardUnpin {

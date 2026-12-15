@@ -348,6 +348,8 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return setBuildingSettings(tx, c.SetBuildingSettings)
 	case *storev1.Command_BoardCleanup:
 		return boardCleanup(tx, cmd)
+	case *storev1.Command_BoardImport:
+		return boardImport(tx, c.BoardImport)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)

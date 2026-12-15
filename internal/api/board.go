@@ -354,9 +354,30 @@ func (b *board) ForgetTickets(ctx context.Context, req *connect.Request[foundati
 	return connect.NewResponse(&foundationv1.ForgetTicketsResponse{Position: b.s.position()}), nil
 }
 
-// ImportBoard follows in phase 5 of ADR-0038's board step.
-func (b *board) ImportBoard(context.Context, *connect.Request[foundationv1.ImportBoardRequest]) (*connect.Response[foundationv1.ImportBoardResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("not yet"))
+// ImportBoard takes the service's board.sqlite over once, after its files were uploaded (ADR-0038).
+func (b *board) ImportBoard(ctx context.Context, req *connect.Request[foundationv1.ImportBoardRequest]) (*connect.Response[foundationv1.ImportBoardResponse], error) {
+	st, err := b.state()
+	if err != nil {
+		return nil, err
+	}
+	if has, err := st.HasPosts(); err != nil {
+		return nil, err
+	} else if has {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("posts are stored already"))
+	}
+	m := req.Msg
+	if len(m.GetPins()) != len(m.GetPinsChannelIds()) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a channel for every pin"))
+	}
+	imp := &storev1.BoardImport{Posts: m.GetPosts(), Gone: m.GetGone(), Forgotten: m.GetForgotten(), Settings: m.GetSettings()}
+	for i, p := range m.GetPins() {
+		imp.Pins = append(imp.Pins, &storev1.BoardPin{ChannelId: m.GetPinsChannelIds()[i], PostId: p.GetPostId(), Title: p.GetTitle(), ByName: p.GetPinnedByName(), AtUnixMs: p.GetPinnedAtUnixMs()})
+	}
+	res, err := b.run(ctx, nil, 0, &storev1.Command{Command: &storev1.Command_BoardImport{BoardImport: imp}})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&foundationv1.ImportBoardResponse{Position: b.s.position(), Posts: res.Imported}), nil
 }
 
 type maintenance struct{ b *board }

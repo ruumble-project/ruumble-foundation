@@ -144,3 +144,46 @@ func TestBoardService(t *testing.T) {
 		t.Errorf("get settings %v", g.Msg)
 	}
 }
+
+func TestImportBoard(t *testing.T) {
+	c, m, _ := boardClients(t)
+	ctx := context.Background()
+	set := store.SettingsDefaults()
+	set.RetentionDays = 90
+	req := &foundationv1.ImportBoardRequest{
+		Posts: []*foundationv1.Post{
+			{Id: "old-1", ChannelId: 2, Kind: foundationv1.PostKind_POST_KIND_TEXT, Text: "kept", Author: &foundationv1.Person{CertHash: "x", Name: "Xaver"},
+				CreatedAtUnixMs: 100, UpdatedAtUnixMs: 200, UpdatedByName: "Yvonne", CopiedFrom: &foundationv1.CopiedFrom{RoomName: "Lab", AuthorName: "Zoe"},
+				Reactions: []*foundationv1.Reaction{{Kind: "agree", Person: &foundationv1.Person{CertHash: "y", Name: "Yvonne"}}}},
+			{Id: "old-2", ChannelId: 9, Kind: foundationv1.PostKind_POST_KIND_TEXT, Text: "in a gone room", Author: &foundationv1.Person{CertHash: "x", Name: "Xaver"}, CreatedAtUnixMs: 50, UpdatedAtUnixMs: 50},
+		},
+		Pins:           []*foundationv1.Pin{{PostId: "old-1", Title: "Top", PinnedByName: "Xaver", PinnedAtUnixMs: 300}},
+		PinsChannelIds: []uint32{2},
+		Gone:           []*foundationv1.ChannelStats{{ChannelId: 9, Gone: true, LastParent: 1, LastName: "Gone room", GoneAtUnixMs: 400}},
+		Forgotten:      []*foundationv1.ForgottenProject{{Project: "ABC", ForgottenAtUnixMs: 500}},
+		Settings:       set,
+	}
+	r, err := c.ImportBoard(ctx, connect.NewRequest(req))
+	if err != nil || r.Msg.Posts != 2 {
+		t.Fatalf("import: %v %v", r, err)
+	}
+	list, _ := c.ListPosts(ctx, connect.NewRequest(&foundationv1.ListPostsRequest{ChannelId: 2}))
+	p := list.Msg.Posts[0]
+	if p.CreatedAtUnixMs != 100 || p.UpdatedAtUnixMs != 200 || p.UpdatedByName != "Yvonne" || p.CopiedFrom.GetAuthorName() != "Zoe" || len(p.Reactions) != 1 || list.Msg.Pin.GetPinnedAtUnixMs() != 300 {
+		t.Errorf("imported post %v, pin %v", p, list.Msg.Pin)
+	}
+	stats, _ := c.BoardStats(ctx, connect.NewRequest(&foundationv1.BoardStatsRequest{}))
+	if len(stats.Msg.Channels) != 2 || !stats.Msg.Channels[1].Gone || stats.Msg.Channels[1].LastName != "Gone room" {
+		t.Errorf("stats %v", stats.Msg.Channels)
+	}
+	src, _ := c.TicketSources(ctx, connect.NewRequest(&foundationv1.TicketSourcesRequest{}))
+	if len(src.Msg.Forgotten) != 1 {
+		t.Errorf("forgotten %v", src.Msg.Forgotten)
+	}
+	if g, _ := m.GetSettings(ctx, connect.NewRequest(&foundationv1.GetSettingsRequest{})); g.Msg.Settings.RetentionDays != 90 {
+		t.Errorf("settings %v", g.Msg.Settings)
+	}
+	if _, err := c.ImportBoard(ctx, connect.NewRequest(req)); codeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("second import: %v", err)
+	}
+}

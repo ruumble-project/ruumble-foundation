@@ -535,6 +535,66 @@ func boardCleanup(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, er
 	return &storev1.Result{Posts: uint32(total)}, Change{BoardEvents: changed(all, nil)}, nil
 }
 
+// boardImport takes the service's board.sqlite over, once, into a store without posts (ADR-0038). Ids, authors,
+// times, reactions, pins and origins stay as they were; posts of channels that no longer exist keep their place as gone
+// rooms when the service knew it.
+func boardImport(tx *sql.Tx, c *storev1.BoardImport) (*storev1.Result, Change, error) {
+	var n int
+	if err := tx.QueryRow(`SELECT count(*) FROM board_posts`).Scan(&n); err != nil {
+		return nil, Change{}, err
+	}
+	if n > 0 {
+		return nil, Change{}, refuseCode("invalid", "posts are stored already; the import goes into a store without any")
+	}
+	imported := map[string]bool{}
+	for _, p := range c.Posts {
+		if err := validPost(p); err != nil {
+			continue
+		}
+		if err := insertPost(tx, p); err != nil {
+			return nil, Change{}, err
+		}
+		imported[p.Id] = true
+		for _, r := range p.Reactions {
+			if _, err := tx.Exec(`INSERT INTO board_reactions (post_id, kind, author_hash, author_name) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+				p.Id, r.Kind, r.GetPerson().GetCertHash(), r.GetPerson().GetName()); err != nil {
+				return nil, Change{}, err
+			}
+		}
+	}
+	for _, pin := range c.Pins {
+		if !imported[pin.PostId] {
+			continue
+		}
+		if _, err := tx.Exec(`INSERT INTO board_pins (channel_id, post_id, title, by_name, at_ms) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+			pin.ChannelId, pin.PostId, pin.Title, pin.ByName, pin.AtUnixMs); err != nil {
+			return nil, Change{}, err
+		}
+	}
+	for _, g := range c.Gone {
+		if _, err := tx.Exec(`INSERT INTO board_gone (channel_id, parent, name, gone_ms) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`, g.ChannelId, g.LastParent, g.LastName, g.GoneAtUnixMs); err != nil {
+			return nil, Change{}, err
+		}
+	}
+	for _, f := range c.Forgotten {
+		if _, err := tx.Exec(`INSERT INTO board_forgotten (project, at_ms) VALUES (?, ?) ON CONFLICT DO NOTHING`, f.Project, f.ForgottenAtUnixMs); err != nil {
+			return nil, Change{}, err
+		}
+	}
+	if c.Settings != nil && ValidSettings(c.Settings) {
+		if err := writeSettings(tx, c.Settings); err != nil {
+			return nil, Change{}, err
+		}
+	}
+	channels := map[uint32]int{}
+	for _, p := range c.Posts {
+		if imported[p.Id] {
+			channels[p.ChannelId]++
+		}
+	}
+	return &storev1.Result{Imported: uint32(len(imported))}, Change{BoardEvents: changed(channels, nil)}, nil
+}
+
 // boardGone remembers where a removed channel with posts was, so care finds its data from its floor and the cleanup
 // removes it after the grace. Called by removeChannel before the channel row goes.
 func boardGone(tx *sql.Tx, ch Channel, at int64) error {
