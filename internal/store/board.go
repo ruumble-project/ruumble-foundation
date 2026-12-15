@@ -383,6 +383,9 @@ func boardClear(tx *sql.Tx, cmd *storev1.Command, c *storev1.BoardClear) (*store
 	if _, err := tx.Exec(`DELETE FROM board_gone WHERE channel_id = ?`, c.ChannelId); err != nil {
 		return nil, Change{}, err
 	}
+	if n == 0 {
+		return &storev1.Result{}, Change{}, nil
+	}
 	return &storev1.Result{Posts: uint32(n)}, Change{BoardEvents: []*foundationv1.BoardEvent{boardEvent(foundationv1.BoardEvent_KIND_CLEARED, c.ChannelId, actorPerson(cmd))}}, nil
 }
 
@@ -390,6 +393,9 @@ func boardPrune(tx *sql.Tx, cmd *storev1.Command, c *storev1.BoardPrune) (*store
 	channels, err := deletePosts(tx, `channel_id = ? AND created_ms < ?`, c.ChannelId, cmd.ProposedAtUnixMs-int64(c.Days)*dayMs)
 	if err != nil {
 		return nil, Change{}, err
+	}
+	if channels[c.ChannelId] == 0 {
+		return &storev1.Result{}, Change{}, nil
 	}
 	ev := boardEvent(foundationv1.BoardEvent_KIND_PRUNED, c.ChannelId, actorPerson(cmd))
 	ev.Days = c.Days
