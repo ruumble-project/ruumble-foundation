@@ -20,6 +20,7 @@ type BoardState interface {
 	Post(id string) (*foundationv1.Post, bool, error)
 	TicketSources() ([]*foundationv1.TicketSource, []*foundationv1.ForgottenProject, error)
 	BoardStats() ([]*foundationv1.ChannelStats, uint64, error)
+	GoneFloors() ([]*foundationv1.GoneFloor, error)
 	Settings() (*foundationv1.BuildingSettings, error)
 	HasPosts() (bool, error)
 }
@@ -143,7 +144,11 @@ func (b *board) BoardStats(context.Context, *connect.Request[foundationv1.BoardS
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&foundationv1.BoardStatsResponse{Position: b.s.position(), Channels: stats, UsedBytes: used}), nil
+	floors, err := st.GoneFloors()
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&foundationv1.BoardStatsResponse{Position: b.s.position(), Channels: stats, UsedBytes: used, GoneFloors: floors}), nil
 }
 
 func (b *board) CreatePost(ctx context.Context, req *connect.Request[foundationv1.CreatePostRequest]) (*connect.Response[foundationv1.CreatePostResponse], error) {

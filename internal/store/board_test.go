@@ -110,7 +110,13 @@ func TestBoardGoneAndSettings(t *testing.T) {
 	if len(stats) != 1 || !stats[0].Gone || stats[0].LastParent != 2 || stats[0].LastName != "Deep" || stats[0].GoneAtUnixMs != 7000 {
 		t.Fatalf("a removed room's posts stay with its place: %v", stats)
 	}
-	if r := mustApply(t, s, 12, &storev1.Command{Command: &storev1.Command_BoardRemoveRooms{BoardRemoveRooms: &storev1.BoardRemoveRooms{ChannelIds: []uint32{4}}}}); r.Posts != 1 {
+	// The floor goes too, with room 2 that has a post: the floor's name stays known while the post is there.
+	mustApply(t, s, 110, post("p2", 2, "in the room", ""))
+	mustApply(t, s, 111, &storev1.Command{ProposedAtUnixMs: 7000, Command: &storev1.Command_RemoveChannel{RemoveChannel: &storev1.RemoveChannel{ChannelId: 1}}})
+	if floors, _ := s.GoneFloors(); len(floors) != 1 || floors[0].ChannelId != 1 || floors[0].Name != "Floor" {
+		t.Errorf("gone floors %v", floors)
+	}
+	if r := mustApply(t, s, 112, &storev1.Command{Command: &storev1.Command_BoardRemoveRooms{BoardRemoveRooms: &storev1.BoardRemoveRooms{ChannelIds: []uint32{4}}}}); r.Posts != 1 {
 		t.Errorf("remove rooms %+v", r)
 	}
 	if st, _ := s.Settings(); !st.NotifyNewPosts || st.RetentionDays != 365 {
@@ -118,12 +124,12 @@ func TestBoardGoneAndSettings(t *testing.T) {
 	}
 	set := SettingsDefaults()
 	set.RetentionDays, set.NotifyNewPosts = 30, false
-	mustApply(t, s, 13, &storev1.Command{Command: &storev1.Command_SetBuildingSettings{SetBuildingSettings: &storev1.SetBuildingSettings{Settings: set}}})
+	mustApply(t, s, 113, &storev1.Command{Command: &storev1.Command_SetBuildingSettings{SetBuildingSettings: &storev1.SetBuildingSettings{Settings: set}}})
 	if st, _ := s.Settings(); st.RetentionDays != 30 || st.NotifyNewPosts || st.QuotaMb != 2048 {
 		t.Errorf("settings %v", st)
 	}
 	set.GraceDays = 91
-	if r := mustApply(t, s, 14, &storev1.Command{Command: &storev1.Command_SetBuildingSettings{SetBuildingSettings: &storev1.SetBuildingSettings{Settings: set}}}); r.Error == "" {
+	if r := mustApply(t, s, 114, &storev1.Command{Command: &storev1.Command_SetBuildingSettings{SetBuildingSettings: &storev1.SetBuildingSettings{Settings: set}}}); r.Error == "" {
 		t.Error("grace of 91 days accepted")
 	}
 }

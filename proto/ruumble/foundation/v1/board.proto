@@ -191,11 +191,18 @@ message ChannelStats {
   int64 gone_at_unix_ms = 10;
 }
 
+// A floor that was removed while one of its rooms held posts, so care can name it.
+message GoneFloor {
+  uint32 channel_id = 1;
+  string name = 2;
+}
+
 message BoardStatsResponse {
   Position position = 1;
   repeated ChannelStats channels = 2;
   // All distinct files of all posts.
   uint64 used_bytes = 3;
+  repeated GoneFloor gone_floors = 4;
 }
 
 message CreatePostRequest {

@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS board_gone (
 	name TEXT NOT NULL,
 	gone_ms INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS board_gone_floors (channel_id INTEGER PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS board_forgotten (project TEXT PRIMARY KEY, at_ms INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS building_settings (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
 `
@@ -498,6 +499,7 @@ func boardCleanup(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, er
 	add(channels)
 	for _, q := range []string{
 		`DELETE FROM board_gone WHERE channel_id NOT IN (SELECT DISTINCT channel_id FROM board_posts)`,
+		`DELETE FROM board_gone_floors WHERE channel_id NOT IN (SELECT parent FROM board_gone)`,
 		`DELETE FROM board_forgotten WHERE at_ms < ?`,
 	} {
 		if _, err := tx.Exec(q, retention); err != nil {
@@ -537,6 +539,17 @@ func boardCleanup(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, er
 // removes it after the grace. Called by removeChannel before the channel row goes.
 func boardGone(tx *sql.Tx, ch Channel, at int64) error {
 	var n int
+	// A floor goes after its rooms: remember its name when one of them left posts behind.
+	if ch.Parent == Root && ch.ID != Root {
+		if err := tx.QueryRow(`SELECT count(*) FROM board_gone WHERE parent = ?`, ch.ID).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			if _, err := tx.Exec(`INSERT INTO board_gone_floors (channel_id, name) VALUES (?, ?) ON CONFLICT DO NOTHING`, ch.ID, ch.Name); err != nil {
+				return err
+			}
+		}
+	}
 	if err := tx.QueryRow(`SELECT count(*) FROM board_posts WHERE channel_id = ?`, ch.ID).Scan(&n); err != nil || n == 0 {
 		return err
 	}
@@ -619,6 +632,26 @@ func (s *Store) TicketSources() ([]*foundationv1.TicketSource, []*foundationv1.F
 		forgotten = append(forgotten, &f)
 	}
 	return src, forgotten, rows.Err()
+}
+
+// GoneFloors are the removed floors whose rooms left posts behind.
+func (s *Store) GoneFloors() ([]*foundationv1.GoneFloor, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rows, err := s.db.Query(`SELECT channel_id, name FROM board_gone_floors WHERE channel_id IN (SELECT parent FROM board_gone) ORDER BY channel_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*foundationv1.GoneFloor
+	for rows.Next() {
+		var f foundationv1.GoneFloor
+		if err := rows.Scan(&f.ChannelId, &f.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, &f)
+	}
+	return out, rows.Err()
 }
 
 // BoardStats are the counts, sizes and times per channel with posts, the places of gone rooms, and the storage used.

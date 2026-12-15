@@ -1266,19 +1266,73 @@ func (x *ChannelStats) GetGoneAtUnixMs() int64 {
 	return 0
 }
 
+// A floor that was removed while one of its rooms held posts, so care can name it.
+type GoneFloor struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     uint32                 `protobuf:"varint,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GoneFloor) Reset() {
+	*x = GoneFloor{}
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoneFloor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoneFloor) ProtoMessage() {}
+
+func (x *GoneFloor) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoneFloor.ProtoReflect.Descriptor instead.
+func (*GoneFloor) Descriptor() ([]byte, []int) {
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GoneFloor) GetChannelId() uint32 {
+	if x != nil {
+		return x.ChannelId
+	}
+	return 0
+}
+
+func (x *GoneFloor) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type BoardStatsResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Position *Position              `protobuf:"bytes,1,opt,name=position,proto3" json:"position,omitempty"`
 	Channels []*ChannelStats        `protobuf:"bytes,2,rep,name=channels,proto3" json:"channels,omitempty"`
 	// All distinct files of all posts.
-	UsedBytes     uint64 `protobuf:"varint,3,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	UsedBytes     uint64       `protobuf:"varint,3,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	GoneFloors    []*GoneFloor `protobuf:"bytes,4,rep,name=gone_floors,json=goneFloors,proto3" json:"gone_floors,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BoardStatsResponse) Reset() {
 	*x = BoardStatsResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[17]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1290,7 +1344,7 @@ func (x *BoardStatsResponse) String() string {
 func (*BoardStatsResponse) ProtoMessage() {}
 
 func (x *BoardStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[17]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1303,7 +1357,7 @@ func (x *BoardStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BoardStatsResponse.ProtoReflect.Descriptor instead.
 func (*BoardStatsResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{17}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *BoardStatsResponse) GetPosition() *Position {
@@ -1327,6 +1381,13 @@ func (x *BoardStatsResponse) GetUsedBytes() uint64 {
 	return 0
 }
 
+func (x *BoardStatsResponse) GetGoneFloors() []*GoneFloor {
+	if x != nil {
+		return x.GoneFloors
+	}
+	return nil
+}
+
 type CreatePostRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Actor     *Actor                 `protobuf:"bytes,1,opt,name=actor,proto3" json:"actor,omitempty"`
@@ -1342,7 +1403,7 @@ type CreatePostRequest struct {
 
 func (x *CreatePostRequest) Reset() {
 	*x = CreatePostRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[18]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1354,7 +1415,7 @@ func (x *CreatePostRequest) String() string {
 func (*CreatePostRequest) ProtoMessage() {}
 
 func (x *CreatePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[18]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1367,7 +1428,7 @@ func (x *CreatePostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePostRequest.ProtoReflect.Descriptor instead.
 func (*CreatePostRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{18}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreatePostRequest) GetActor() *Actor {
@@ -1422,7 +1483,7 @@ type CreatePostResponse struct {
 
 func (x *CreatePostResponse) Reset() {
 	*x = CreatePostResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[19]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1434,7 +1495,7 @@ func (x *CreatePostResponse) String() string {
 func (*CreatePostResponse) ProtoMessage() {}
 
 func (x *CreatePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[19]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1447,7 +1508,7 @@ func (x *CreatePostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatePostResponse.ProtoReflect.Descriptor instead.
 func (*CreatePostResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{19}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CreatePostResponse) GetPosition() *Position {
@@ -1475,7 +1536,7 @@ type CopyPostRequest struct {
 
 func (x *CopyPostRequest) Reset() {
 	*x = CopyPostRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[20]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1487,7 +1548,7 @@ func (x *CopyPostRequest) String() string {
 func (*CopyPostRequest) ProtoMessage() {}
 
 func (x *CopyPostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[20]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1500,7 +1561,7 @@ func (x *CopyPostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyPostRequest.ProtoReflect.Descriptor instead.
 func (*CopyPostRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{20}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CopyPostRequest) GetActor() *Actor {
@@ -1534,7 +1595,7 @@ type CopyPostResponse struct {
 
 func (x *CopyPostResponse) Reset() {
 	*x = CopyPostResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[21]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1607,7 @@ func (x *CopyPostResponse) String() string {
 func (*CopyPostResponse) ProtoMessage() {}
 
 func (x *CopyPostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[21]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1620,7 @@ func (x *CopyPostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyPostResponse.ProtoReflect.Descriptor instead.
 func (*CopyPostResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{21}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CopyPostResponse) GetPosition() *Position {
@@ -1590,7 +1651,7 @@ type UpdatePostRequest struct {
 
 func (x *UpdatePostRequest) Reset() {
 	*x = UpdatePostRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[22]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1602,7 +1663,7 @@ func (x *UpdatePostRequest) String() string {
 func (*UpdatePostRequest) ProtoMessage() {}
 
 func (x *UpdatePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[22]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1615,7 +1676,7 @@ func (x *UpdatePostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePostRequest.ProtoReflect.Descriptor instead.
 func (*UpdatePostRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{22}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpdatePostRequest) GetActor() *Actor {
@@ -1663,7 +1724,7 @@ type UpdatePostResponse struct {
 
 func (x *UpdatePostResponse) Reset() {
 	*x = UpdatePostResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[23]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1675,7 +1736,7 @@ func (x *UpdatePostResponse) String() string {
 func (*UpdatePostResponse) ProtoMessage() {}
 
 func (x *UpdatePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[23]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1688,7 +1749,7 @@ func (x *UpdatePostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePostResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePostResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{23}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpdatePostResponse) GetPosition() *Position {
@@ -1715,7 +1776,7 @@ type DeletePostRequest struct {
 
 func (x *DeletePostRequest) Reset() {
 	*x = DeletePostRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[24]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1727,7 +1788,7 @@ func (x *DeletePostRequest) String() string {
 func (*DeletePostRequest) ProtoMessage() {}
 
 func (x *DeletePostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[24]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1740,7 +1801,7 @@ func (x *DeletePostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePostRequest.ProtoReflect.Descriptor instead.
 func (*DeletePostRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{24}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DeletePostRequest) GetActor() *Actor {
@@ -1766,7 +1827,7 @@ type DeletePostResponse struct {
 
 func (x *DeletePostResponse) Reset() {
 	*x = DeletePostResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[25]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1778,7 +1839,7 @@ func (x *DeletePostResponse) String() string {
 func (*DeletePostResponse) ProtoMessage() {}
 
 func (x *DeletePostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[25]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1791,7 +1852,7 @@ func (x *DeletePostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePostResponse.ProtoReflect.Descriptor instead.
 func (*DeletePostResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{25}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeletePostResponse) GetPosition() *Position {
@@ -1812,7 +1873,7 @@ type PinPostRequest struct {
 
 func (x *PinPostRequest) Reset() {
 	*x = PinPostRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[26]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1824,7 +1885,7 @@ func (x *PinPostRequest) String() string {
 func (*PinPostRequest) ProtoMessage() {}
 
 func (x *PinPostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[26]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1837,7 +1898,7 @@ func (x *PinPostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinPostRequest.ProtoReflect.Descriptor instead.
 func (*PinPostRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{26}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *PinPostRequest) GetActor() *Actor {
@@ -1871,7 +1932,7 @@ type PinPostResponse struct {
 
 func (x *PinPostResponse) Reset() {
 	*x = PinPostResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[27]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1883,7 +1944,7 @@ func (x *PinPostResponse) String() string {
 func (*PinPostResponse) ProtoMessage() {}
 
 func (x *PinPostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[27]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1896,7 +1957,7 @@ func (x *PinPostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinPostResponse.ProtoReflect.Descriptor instead.
 func (*PinPostResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{27}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *PinPostResponse) GetPosition() *Position {
@@ -1922,7 +1983,7 @@ type UnpinPostRequest struct {
 
 func (x *UnpinPostRequest) Reset() {
 	*x = UnpinPostRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[28]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1934,7 +1995,7 @@ func (x *UnpinPostRequest) String() string {
 func (*UnpinPostRequest) ProtoMessage() {}
 
 func (x *UnpinPostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[28]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1947,7 +2008,7 @@ func (x *UnpinPostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinPostRequest.ProtoReflect.Descriptor instead.
 func (*UnpinPostRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{28}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UnpinPostRequest) GetActor() *Actor {
@@ -1966,7 +2027,7 @@ type UnpinPostResponse struct {
 
 func (x *UnpinPostResponse) Reset() {
 	*x = UnpinPostResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[29]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1978,7 +2039,7 @@ func (x *UnpinPostResponse) String() string {
 func (*UnpinPostResponse) ProtoMessage() {}
 
 func (x *UnpinPostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[29]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1991,7 +2052,7 @@ func (x *UnpinPostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinPostResponse.ProtoReflect.Descriptor instead.
 func (*UnpinPostResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{29}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UnpinPostResponse) GetPosition() *Position {
@@ -2014,7 +2075,7 @@ type ReactRequest struct {
 
 func (x *ReactRequest) Reset() {
 	*x = ReactRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[30]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2026,7 +2087,7 @@ func (x *ReactRequest) String() string {
 func (*ReactRequest) ProtoMessage() {}
 
 func (x *ReactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[30]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2039,7 +2100,7 @@ func (x *ReactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactRequest.ProtoReflect.Descriptor instead.
 func (*ReactRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{30}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ReactRequest) GetActor() *Actor {
@@ -2080,7 +2141,7 @@ type ReactResponse struct {
 
 func (x *ReactResponse) Reset() {
 	*x = ReactResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[31]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2092,7 +2153,7 @@ func (x *ReactResponse) String() string {
 func (*ReactResponse) ProtoMessage() {}
 
 func (x *ReactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[31]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2105,7 +2166,7 @@ func (x *ReactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactResponse.ProtoReflect.Descriptor instead.
 func (*ReactResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{31}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ReactResponse) GetPosition() *Position {
@@ -2132,7 +2193,7 @@ type ClearRoomRequest struct {
 
 func (x *ClearRoomRequest) Reset() {
 	*x = ClearRoomRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[32]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2144,7 +2205,7 @@ func (x *ClearRoomRequest) String() string {
 func (*ClearRoomRequest) ProtoMessage() {}
 
 func (x *ClearRoomRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[32]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2157,7 +2218,7 @@ func (x *ClearRoomRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearRoomRequest.ProtoReflect.Descriptor instead.
 func (*ClearRoomRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{32}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ClearRoomRequest) GetActor() *Actor {
@@ -2186,7 +2247,7 @@ type PruneRoomRequest struct {
 
 func (x *PruneRoomRequest) Reset() {
 	*x = PruneRoomRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[33]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2198,7 +2259,7 @@ func (x *PruneRoomRequest) String() string {
 func (*PruneRoomRequest) ProtoMessage() {}
 
 func (x *PruneRoomRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[33]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2211,7 +2272,7 @@ func (x *PruneRoomRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PruneRoomRequest.ProtoReflect.Descriptor instead.
 func (*PruneRoomRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{33}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *PruneRoomRequest) GetActor() *Actor {
@@ -2246,7 +2307,7 @@ type MoveRoomRequest struct {
 
 func (x *MoveRoomRequest) Reset() {
 	*x = MoveRoomRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[34]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2258,7 +2319,7 @@ func (x *MoveRoomRequest) String() string {
 func (*MoveRoomRequest) ProtoMessage() {}
 
 func (x *MoveRoomRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[34]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2271,7 +2332,7 @@ func (x *MoveRoomRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveRoomRequest.ProtoReflect.Descriptor instead.
 func (*MoveRoomRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{34}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MoveRoomRequest) GetActor() *Actor {
@@ -2306,7 +2367,7 @@ type RemoveRoomsRequest struct {
 
 func (x *RemoveRoomsRequest) Reset() {
 	*x = RemoveRoomsRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[35]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2318,7 +2379,7 @@ func (x *RemoveRoomsRequest) String() string {
 func (*RemoveRoomsRequest) ProtoMessage() {}
 
 func (x *RemoveRoomsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[35]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2331,7 +2392,7 @@ func (x *RemoveRoomsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRoomsRequest.ProtoReflect.Descriptor instead.
 func (*RemoveRoomsRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{35}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RemoveRoomsRequest) GetActor() *Actor {
@@ -2358,7 +2419,7 @@ type ForgetTicketsRequest struct {
 
 func (x *ForgetTicketsRequest) Reset() {
 	*x = ForgetTicketsRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[36]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2370,7 +2431,7 @@ func (x *ForgetTicketsRequest) String() string {
 func (*ForgetTicketsRequest) ProtoMessage() {}
 
 func (x *ForgetTicketsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[36]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2383,7 +2444,7 @@ func (x *ForgetTicketsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetTicketsRequest.ProtoReflect.Descriptor instead.
 func (*ForgetTicketsRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{36}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ForgetTicketsRequest) GetActor() *Actor {
@@ -2411,7 +2472,7 @@ type ClearRoomResponse struct {
 
 func (x *ClearRoomResponse) Reset() {
 	*x = ClearRoomResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[37]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2423,7 +2484,7 @@ func (x *ClearRoomResponse) String() string {
 func (*ClearRoomResponse) ProtoMessage() {}
 
 func (x *ClearRoomResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[37]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2436,7 +2497,7 @@ func (x *ClearRoomResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearRoomResponse.ProtoReflect.Descriptor instead.
 func (*ClearRoomResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{37}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ClearRoomResponse) GetPosition() *Position {
@@ -2464,7 +2525,7 @@ type PruneRoomResponse struct {
 
 func (x *PruneRoomResponse) Reset() {
 	*x = PruneRoomResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[38]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2476,7 +2537,7 @@ func (x *PruneRoomResponse) String() string {
 func (*PruneRoomResponse) ProtoMessage() {}
 
 func (x *PruneRoomResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[38]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2489,7 +2550,7 @@ func (x *PruneRoomResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PruneRoomResponse.ProtoReflect.Descriptor instead.
 func (*PruneRoomResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{38}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *PruneRoomResponse) GetPosition() *Position {
@@ -2517,7 +2578,7 @@ type MoveRoomResponse struct {
 
 func (x *MoveRoomResponse) Reset() {
 	*x = MoveRoomResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[39]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2529,7 +2590,7 @@ func (x *MoveRoomResponse) String() string {
 func (*MoveRoomResponse) ProtoMessage() {}
 
 func (x *MoveRoomResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[39]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2542,7 +2603,7 @@ func (x *MoveRoomResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveRoomResponse.ProtoReflect.Descriptor instead.
 func (*MoveRoomResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{39}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *MoveRoomResponse) GetPosition() *Position {
@@ -2570,7 +2631,7 @@ type RemoveRoomsResponse struct {
 
 func (x *RemoveRoomsResponse) Reset() {
 	*x = RemoveRoomsResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[40]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2582,7 +2643,7 @@ func (x *RemoveRoomsResponse) String() string {
 func (*RemoveRoomsResponse) ProtoMessage() {}
 
 func (x *RemoveRoomsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[40]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2595,7 +2656,7 @@ func (x *RemoveRoomsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveRoomsResponse.ProtoReflect.Descriptor instead.
 func (*RemoveRoomsResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{40}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *RemoveRoomsResponse) GetPosition() *Position {
@@ -2623,7 +2684,7 @@ type ForgetTicketsResponse struct {
 
 func (x *ForgetTicketsResponse) Reset() {
 	*x = ForgetTicketsResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[41]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2635,7 +2696,7 @@ func (x *ForgetTicketsResponse) String() string {
 func (*ForgetTicketsResponse) ProtoMessage() {}
 
 func (x *ForgetTicketsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[41]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2648,7 +2709,7 @@ func (x *ForgetTicketsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetTicketsResponse.ProtoReflect.Descriptor instead.
 func (*ForgetTicketsResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{41}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ForgetTicketsResponse) GetPosition() *Position {
@@ -2680,7 +2741,7 @@ type ImportBoardRequest struct {
 
 func (x *ImportBoardRequest) Reset() {
 	*x = ImportBoardRequest{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[42]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2692,7 +2753,7 @@ func (x *ImportBoardRequest) String() string {
 func (*ImportBoardRequest) ProtoMessage() {}
 
 func (x *ImportBoardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[42]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2705,7 +2766,7 @@ func (x *ImportBoardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportBoardRequest.ProtoReflect.Descriptor instead.
 func (*ImportBoardRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{42}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ImportBoardRequest) GetPosts() []*Post {
@@ -2753,7 +2814,7 @@ type ImportBoardResponse struct {
 
 func (x *ImportBoardResponse) Reset() {
 	*x = ImportBoardResponse{}
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[43]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2765,7 +2826,7 @@ func (x *ImportBoardResponse) String() string {
 func (*ImportBoardResponse) ProtoMessage() {}
 
 func (x *ImportBoardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[43]
+	mi := &file_ruumble_foundation_v1_board_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2778,7 +2839,7 @@ func (x *ImportBoardResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportBoardResponse.ProtoReflect.Descriptor instead.
 func (*ImportBoardResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{43}
+	return file_ruumble_foundation_v1_board_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ImportBoardResponse) GetPosition() *Position {
@@ -2899,12 +2960,18 @@ const file_ruumble_foundation_v1_board_proto_rawDesc = "" +
 	"lastParent\x12\x1b\n" +
 	"\tlast_name\x18\t \x01(\tR\blastName\x12%\n" +
 	"\x0fgone_at_unix_ms\x18\n" +
-	" \x01(\x03R\fgoneAtUnixMs\"\xb1\x01\n" +
+	" \x01(\x03R\fgoneAtUnixMs\">\n" +
+	"\tGoneFloor\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\xf4\x01\n" +
 	"\x12BoardStatsResponse\x12;\n" +
 	"\bposition\x18\x01 \x01(\v2\x1f.ruumble.foundation.v1.PositionR\bposition\x12?\n" +
 	"\bchannels\x18\x02 \x03(\v2#.ruumble.foundation.v1.ChannelStatsR\bchannels\x12\x1d\n" +
 	"\n" +
-	"used_bytes\x18\x03 \x01(\x04R\tusedBytes\"\x8e\x02\n" +
+	"used_bytes\x18\x03 \x01(\x04R\tusedBytes\x12A\n" +
+	"\vgone_floors\x18\x04 \x03(\v2 .ruumble.foundation.v1.GoneFloorR\n" +
+	"goneFloors\"\x8e\x02\n" +
 	"\x11CreatePostRequest\x122\n" +
 	"\x05actor\x18\x01 \x01(\v2\x1c.ruumble.foundation.v1.ActorR\x05actor\x12\x1d\n" +
 	"\n" +
@@ -3046,7 +3113,7 @@ func file_ruumble_foundation_v1_board_proto_rawDescGZIP() []byte {
 }
 
 var file_ruumble_foundation_v1_board_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_ruumble_foundation_v1_board_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_ruumble_foundation_v1_board_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_ruumble_foundation_v1_board_proto_goTypes = []any{
 	(PostKind)(0),                 // 0: ruumble.foundation.v1.PostKind
 	(BoardEvent_Kind)(0),          // 1: ruumble.foundation.v1.BoardEvent.Kind
@@ -3067,35 +3134,36 @@ var file_ruumble_foundation_v1_board_proto_goTypes = []any{
 	(*TicketSourcesResponse)(nil), // 16: ruumble.foundation.v1.TicketSourcesResponse
 	(*BoardStatsRequest)(nil),     // 17: ruumble.foundation.v1.BoardStatsRequest
 	(*ChannelStats)(nil),          // 18: ruumble.foundation.v1.ChannelStats
-	(*BoardStatsResponse)(nil),    // 19: ruumble.foundation.v1.BoardStatsResponse
-	(*CreatePostRequest)(nil),     // 20: ruumble.foundation.v1.CreatePostRequest
-	(*CreatePostResponse)(nil),    // 21: ruumble.foundation.v1.CreatePostResponse
-	(*CopyPostRequest)(nil),       // 22: ruumble.foundation.v1.CopyPostRequest
-	(*CopyPostResponse)(nil),      // 23: ruumble.foundation.v1.CopyPostResponse
-	(*UpdatePostRequest)(nil),     // 24: ruumble.foundation.v1.UpdatePostRequest
-	(*UpdatePostResponse)(nil),    // 25: ruumble.foundation.v1.UpdatePostResponse
-	(*DeletePostRequest)(nil),     // 26: ruumble.foundation.v1.DeletePostRequest
-	(*DeletePostResponse)(nil),    // 27: ruumble.foundation.v1.DeletePostResponse
-	(*PinPostRequest)(nil),        // 28: ruumble.foundation.v1.PinPostRequest
-	(*PinPostResponse)(nil),       // 29: ruumble.foundation.v1.PinPostResponse
-	(*UnpinPostRequest)(nil),      // 30: ruumble.foundation.v1.UnpinPostRequest
-	(*UnpinPostResponse)(nil),     // 31: ruumble.foundation.v1.UnpinPostResponse
-	(*ReactRequest)(nil),          // 32: ruumble.foundation.v1.ReactRequest
-	(*ReactResponse)(nil),         // 33: ruumble.foundation.v1.ReactResponse
-	(*ClearRoomRequest)(nil),      // 34: ruumble.foundation.v1.ClearRoomRequest
-	(*PruneRoomRequest)(nil),      // 35: ruumble.foundation.v1.PruneRoomRequest
-	(*MoveRoomRequest)(nil),       // 36: ruumble.foundation.v1.MoveRoomRequest
-	(*RemoveRoomsRequest)(nil),    // 37: ruumble.foundation.v1.RemoveRoomsRequest
-	(*ForgetTicketsRequest)(nil),  // 38: ruumble.foundation.v1.ForgetTicketsRequest
-	(*ClearRoomResponse)(nil),     // 39: ruumble.foundation.v1.ClearRoomResponse
-	(*PruneRoomResponse)(nil),     // 40: ruumble.foundation.v1.PruneRoomResponse
-	(*MoveRoomResponse)(nil),      // 41: ruumble.foundation.v1.MoveRoomResponse
-	(*RemoveRoomsResponse)(nil),   // 42: ruumble.foundation.v1.RemoveRoomsResponse
-	(*ForgetTicketsResponse)(nil), // 43: ruumble.foundation.v1.ForgetTicketsResponse
-	(*ImportBoardRequest)(nil),    // 44: ruumble.foundation.v1.ImportBoardRequest
-	(*ImportBoardResponse)(nil),   // 45: ruumble.foundation.v1.ImportBoardResponse
-	(*Position)(nil),              // 46: ruumble.foundation.v1.Position
-	(*Actor)(nil),                 // 47: ruumble.foundation.v1.Actor
+	(*GoneFloor)(nil),             // 19: ruumble.foundation.v1.GoneFloor
+	(*BoardStatsResponse)(nil),    // 20: ruumble.foundation.v1.BoardStatsResponse
+	(*CreatePostRequest)(nil),     // 21: ruumble.foundation.v1.CreatePostRequest
+	(*CreatePostResponse)(nil),    // 22: ruumble.foundation.v1.CreatePostResponse
+	(*CopyPostRequest)(nil),       // 23: ruumble.foundation.v1.CopyPostRequest
+	(*CopyPostResponse)(nil),      // 24: ruumble.foundation.v1.CopyPostResponse
+	(*UpdatePostRequest)(nil),     // 25: ruumble.foundation.v1.UpdatePostRequest
+	(*UpdatePostResponse)(nil),    // 26: ruumble.foundation.v1.UpdatePostResponse
+	(*DeletePostRequest)(nil),     // 27: ruumble.foundation.v1.DeletePostRequest
+	(*DeletePostResponse)(nil),    // 28: ruumble.foundation.v1.DeletePostResponse
+	(*PinPostRequest)(nil),        // 29: ruumble.foundation.v1.PinPostRequest
+	(*PinPostResponse)(nil),       // 30: ruumble.foundation.v1.PinPostResponse
+	(*UnpinPostRequest)(nil),      // 31: ruumble.foundation.v1.UnpinPostRequest
+	(*UnpinPostResponse)(nil),     // 32: ruumble.foundation.v1.UnpinPostResponse
+	(*ReactRequest)(nil),          // 33: ruumble.foundation.v1.ReactRequest
+	(*ReactResponse)(nil),         // 34: ruumble.foundation.v1.ReactResponse
+	(*ClearRoomRequest)(nil),      // 35: ruumble.foundation.v1.ClearRoomRequest
+	(*PruneRoomRequest)(nil),      // 36: ruumble.foundation.v1.PruneRoomRequest
+	(*MoveRoomRequest)(nil),       // 37: ruumble.foundation.v1.MoveRoomRequest
+	(*RemoveRoomsRequest)(nil),    // 38: ruumble.foundation.v1.RemoveRoomsRequest
+	(*ForgetTicketsRequest)(nil),  // 39: ruumble.foundation.v1.ForgetTicketsRequest
+	(*ClearRoomResponse)(nil),     // 40: ruumble.foundation.v1.ClearRoomResponse
+	(*PruneRoomResponse)(nil),     // 41: ruumble.foundation.v1.PruneRoomResponse
+	(*MoveRoomResponse)(nil),      // 42: ruumble.foundation.v1.MoveRoomResponse
+	(*RemoveRoomsResponse)(nil),   // 43: ruumble.foundation.v1.RemoveRoomsResponse
+	(*ForgetTicketsResponse)(nil), // 44: ruumble.foundation.v1.ForgetTicketsResponse
+	(*ImportBoardRequest)(nil),    // 45: ruumble.foundation.v1.ImportBoardRequest
+	(*ImportBoardResponse)(nil),   // 46: ruumble.foundation.v1.ImportBoardResponse
+	(*Position)(nil),              // 47: ruumble.foundation.v1.Position
+	(*Actor)(nil),                 // 48: ruumble.foundation.v1.Actor
 }
 var file_ruumble_foundation_v1_board_proto_depIdxs = []int32{
 	2,  // 0: ruumble.foundation.v1.Reaction.person:type_name -> ruumble.foundation.v1.Person
@@ -3107,91 +3175,92 @@ var file_ruumble_foundation_v1_board_proto_depIdxs = []int32{
 	1,  // 6: ruumble.foundation.v1.BoardEvent.kind:type_name -> ruumble.foundation.v1.BoardEvent.Kind
 	2,  // 7: ruumble.foundation.v1.BoardEvent.by:type_name -> ruumble.foundation.v1.Person
 	0,  // 8: ruumble.foundation.v1.BoardEvent.post_kind:type_name -> ruumble.foundation.v1.PostKind
-	46, // 9: ruumble.foundation.v1.ListPostsResponse.position:type_name -> ruumble.foundation.v1.Position
+	47, // 9: ruumble.foundation.v1.ListPostsResponse.position:type_name -> ruumble.foundation.v1.Position
 	6,  // 10: ruumble.foundation.v1.ListPostsResponse.posts:type_name -> ruumble.foundation.v1.Post
 	7,  // 11: ruumble.foundation.v1.ListPostsResponse.pin:type_name -> ruumble.foundation.v1.Pin
-	46, // 12: ruumble.foundation.v1.GetPostResponse.position:type_name -> ruumble.foundation.v1.Position
+	47, // 12: ruumble.foundation.v1.GetPostResponse.position:type_name -> ruumble.foundation.v1.Position
 	6,  // 13: ruumble.foundation.v1.GetPostResponse.post:type_name -> ruumble.foundation.v1.Post
-	46, // 14: ruumble.foundation.v1.TicketSourcesResponse.position:type_name -> ruumble.foundation.v1.Position
+	47, // 14: ruumble.foundation.v1.TicketSourcesResponse.position:type_name -> ruumble.foundation.v1.Position
 	14, // 15: ruumble.foundation.v1.TicketSourcesResponse.sources:type_name -> ruumble.foundation.v1.TicketSource
 	15, // 16: ruumble.foundation.v1.TicketSourcesResponse.forgotten:type_name -> ruumble.foundation.v1.ForgottenProject
-	46, // 17: ruumble.foundation.v1.BoardStatsResponse.position:type_name -> ruumble.foundation.v1.Position
+	47, // 17: ruumble.foundation.v1.BoardStatsResponse.position:type_name -> ruumble.foundation.v1.Position
 	18, // 18: ruumble.foundation.v1.BoardStatsResponse.channels:type_name -> ruumble.foundation.v1.ChannelStats
-	47, // 19: ruumble.foundation.v1.CreatePostRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	0,  // 20: ruumble.foundation.v1.CreatePostRequest.kind:type_name -> ruumble.foundation.v1.PostKind
-	3,  // 21: ruumble.foundation.v1.CreatePostRequest.attachment:type_name -> ruumble.foundation.v1.Attachment
-	46, // 22: ruumble.foundation.v1.CreatePostResponse.position:type_name -> ruumble.foundation.v1.Position
-	6,  // 23: ruumble.foundation.v1.CreatePostResponse.post:type_name -> ruumble.foundation.v1.Post
-	47, // 24: ruumble.foundation.v1.CopyPostRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	46, // 25: ruumble.foundation.v1.CopyPostResponse.position:type_name -> ruumble.foundation.v1.Position
-	6,  // 26: ruumble.foundation.v1.CopyPostResponse.post:type_name -> ruumble.foundation.v1.Post
-	47, // 27: ruumble.foundation.v1.UpdatePostRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	46, // 28: ruumble.foundation.v1.UpdatePostResponse.position:type_name -> ruumble.foundation.v1.Position
-	6,  // 29: ruumble.foundation.v1.UpdatePostResponse.post:type_name -> ruumble.foundation.v1.Post
-	47, // 30: ruumble.foundation.v1.DeletePostRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	46, // 31: ruumble.foundation.v1.DeletePostResponse.position:type_name -> ruumble.foundation.v1.Position
-	47, // 32: ruumble.foundation.v1.PinPostRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	46, // 33: ruumble.foundation.v1.PinPostResponse.position:type_name -> ruumble.foundation.v1.Position
-	7,  // 34: ruumble.foundation.v1.PinPostResponse.pin:type_name -> ruumble.foundation.v1.Pin
-	47, // 35: ruumble.foundation.v1.UnpinPostRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	46, // 36: ruumble.foundation.v1.UnpinPostResponse.position:type_name -> ruumble.foundation.v1.Position
-	47, // 37: ruumble.foundation.v1.ReactRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	46, // 38: ruumble.foundation.v1.ReactResponse.position:type_name -> ruumble.foundation.v1.Position
-	6,  // 39: ruumble.foundation.v1.ReactResponse.post:type_name -> ruumble.foundation.v1.Post
-	47, // 40: ruumble.foundation.v1.ClearRoomRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	47, // 41: ruumble.foundation.v1.PruneRoomRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	47, // 42: ruumble.foundation.v1.MoveRoomRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	47, // 43: ruumble.foundation.v1.RemoveRoomsRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	47, // 44: ruumble.foundation.v1.ForgetTicketsRequest.actor:type_name -> ruumble.foundation.v1.Actor
-	46, // 45: ruumble.foundation.v1.ClearRoomResponse.position:type_name -> ruumble.foundation.v1.Position
-	46, // 46: ruumble.foundation.v1.PruneRoomResponse.position:type_name -> ruumble.foundation.v1.Position
-	46, // 47: ruumble.foundation.v1.MoveRoomResponse.position:type_name -> ruumble.foundation.v1.Position
-	46, // 48: ruumble.foundation.v1.RemoveRoomsResponse.position:type_name -> ruumble.foundation.v1.Position
-	46, // 49: ruumble.foundation.v1.ForgetTicketsResponse.position:type_name -> ruumble.foundation.v1.Position
-	6,  // 50: ruumble.foundation.v1.ImportBoardRequest.posts:type_name -> ruumble.foundation.v1.Post
-	7,  // 51: ruumble.foundation.v1.ImportBoardRequest.pins:type_name -> ruumble.foundation.v1.Pin
-	18, // 52: ruumble.foundation.v1.ImportBoardRequest.gone:type_name -> ruumble.foundation.v1.ChannelStats
-	15, // 53: ruumble.foundation.v1.ImportBoardRequest.forgotten:type_name -> ruumble.foundation.v1.ForgottenProject
-	46, // 54: ruumble.foundation.v1.ImportBoardResponse.position:type_name -> ruumble.foundation.v1.Position
-	9,  // 55: ruumble.foundation.v1.BoardService.ListPosts:input_type -> ruumble.foundation.v1.ListPostsRequest
-	11, // 56: ruumble.foundation.v1.BoardService.GetPost:input_type -> ruumble.foundation.v1.GetPostRequest
-	13, // 57: ruumble.foundation.v1.BoardService.TicketSources:input_type -> ruumble.foundation.v1.TicketSourcesRequest
-	17, // 58: ruumble.foundation.v1.BoardService.BoardStats:input_type -> ruumble.foundation.v1.BoardStatsRequest
-	20, // 59: ruumble.foundation.v1.BoardService.CreatePost:input_type -> ruumble.foundation.v1.CreatePostRequest
-	22, // 60: ruumble.foundation.v1.BoardService.CopyPost:input_type -> ruumble.foundation.v1.CopyPostRequest
-	24, // 61: ruumble.foundation.v1.BoardService.UpdatePost:input_type -> ruumble.foundation.v1.UpdatePostRequest
-	26, // 62: ruumble.foundation.v1.BoardService.DeletePost:input_type -> ruumble.foundation.v1.DeletePostRequest
-	28, // 63: ruumble.foundation.v1.BoardService.PinPost:input_type -> ruumble.foundation.v1.PinPostRequest
-	30, // 64: ruumble.foundation.v1.BoardService.UnpinPost:input_type -> ruumble.foundation.v1.UnpinPostRequest
-	32, // 65: ruumble.foundation.v1.BoardService.React:input_type -> ruumble.foundation.v1.ReactRequest
-	34, // 66: ruumble.foundation.v1.BoardService.ClearRoom:input_type -> ruumble.foundation.v1.ClearRoomRequest
-	35, // 67: ruumble.foundation.v1.BoardService.PruneRoom:input_type -> ruumble.foundation.v1.PruneRoomRequest
-	36, // 68: ruumble.foundation.v1.BoardService.MoveRoom:input_type -> ruumble.foundation.v1.MoveRoomRequest
-	37, // 69: ruumble.foundation.v1.BoardService.RemoveRooms:input_type -> ruumble.foundation.v1.RemoveRoomsRequest
-	38, // 70: ruumble.foundation.v1.BoardService.ForgetTickets:input_type -> ruumble.foundation.v1.ForgetTicketsRequest
-	44, // 71: ruumble.foundation.v1.BoardService.ImportBoard:input_type -> ruumble.foundation.v1.ImportBoardRequest
-	10, // 72: ruumble.foundation.v1.BoardService.ListPosts:output_type -> ruumble.foundation.v1.ListPostsResponse
-	12, // 73: ruumble.foundation.v1.BoardService.GetPost:output_type -> ruumble.foundation.v1.GetPostResponse
-	16, // 74: ruumble.foundation.v1.BoardService.TicketSources:output_type -> ruumble.foundation.v1.TicketSourcesResponse
-	19, // 75: ruumble.foundation.v1.BoardService.BoardStats:output_type -> ruumble.foundation.v1.BoardStatsResponse
-	21, // 76: ruumble.foundation.v1.BoardService.CreatePost:output_type -> ruumble.foundation.v1.CreatePostResponse
-	23, // 77: ruumble.foundation.v1.BoardService.CopyPost:output_type -> ruumble.foundation.v1.CopyPostResponse
-	25, // 78: ruumble.foundation.v1.BoardService.UpdatePost:output_type -> ruumble.foundation.v1.UpdatePostResponse
-	27, // 79: ruumble.foundation.v1.BoardService.DeletePost:output_type -> ruumble.foundation.v1.DeletePostResponse
-	29, // 80: ruumble.foundation.v1.BoardService.PinPost:output_type -> ruumble.foundation.v1.PinPostResponse
-	31, // 81: ruumble.foundation.v1.BoardService.UnpinPost:output_type -> ruumble.foundation.v1.UnpinPostResponse
-	33, // 82: ruumble.foundation.v1.BoardService.React:output_type -> ruumble.foundation.v1.ReactResponse
-	39, // 83: ruumble.foundation.v1.BoardService.ClearRoom:output_type -> ruumble.foundation.v1.ClearRoomResponse
-	40, // 84: ruumble.foundation.v1.BoardService.PruneRoom:output_type -> ruumble.foundation.v1.PruneRoomResponse
-	41, // 85: ruumble.foundation.v1.BoardService.MoveRoom:output_type -> ruumble.foundation.v1.MoveRoomResponse
-	42, // 86: ruumble.foundation.v1.BoardService.RemoveRooms:output_type -> ruumble.foundation.v1.RemoveRoomsResponse
-	43, // 87: ruumble.foundation.v1.BoardService.ForgetTickets:output_type -> ruumble.foundation.v1.ForgetTicketsResponse
-	45, // 88: ruumble.foundation.v1.BoardService.ImportBoard:output_type -> ruumble.foundation.v1.ImportBoardResponse
-	72, // [72:89] is the sub-list for method output_type
-	55, // [55:72] is the sub-list for method input_type
-	55, // [55:55] is the sub-list for extension type_name
-	55, // [55:55] is the sub-list for extension extendee
-	0,  // [0:55] is the sub-list for field type_name
+	19, // 19: ruumble.foundation.v1.BoardStatsResponse.gone_floors:type_name -> ruumble.foundation.v1.GoneFloor
+	48, // 20: ruumble.foundation.v1.CreatePostRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	0,  // 21: ruumble.foundation.v1.CreatePostRequest.kind:type_name -> ruumble.foundation.v1.PostKind
+	3,  // 22: ruumble.foundation.v1.CreatePostRequest.attachment:type_name -> ruumble.foundation.v1.Attachment
+	47, // 23: ruumble.foundation.v1.CreatePostResponse.position:type_name -> ruumble.foundation.v1.Position
+	6,  // 24: ruumble.foundation.v1.CreatePostResponse.post:type_name -> ruumble.foundation.v1.Post
+	48, // 25: ruumble.foundation.v1.CopyPostRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	47, // 26: ruumble.foundation.v1.CopyPostResponse.position:type_name -> ruumble.foundation.v1.Position
+	6,  // 27: ruumble.foundation.v1.CopyPostResponse.post:type_name -> ruumble.foundation.v1.Post
+	48, // 28: ruumble.foundation.v1.UpdatePostRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	47, // 29: ruumble.foundation.v1.UpdatePostResponse.position:type_name -> ruumble.foundation.v1.Position
+	6,  // 30: ruumble.foundation.v1.UpdatePostResponse.post:type_name -> ruumble.foundation.v1.Post
+	48, // 31: ruumble.foundation.v1.DeletePostRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	47, // 32: ruumble.foundation.v1.DeletePostResponse.position:type_name -> ruumble.foundation.v1.Position
+	48, // 33: ruumble.foundation.v1.PinPostRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	47, // 34: ruumble.foundation.v1.PinPostResponse.position:type_name -> ruumble.foundation.v1.Position
+	7,  // 35: ruumble.foundation.v1.PinPostResponse.pin:type_name -> ruumble.foundation.v1.Pin
+	48, // 36: ruumble.foundation.v1.UnpinPostRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	47, // 37: ruumble.foundation.v1.UnpinPostResponse.position:type_name -> ruumble.foundation.v1.Position
+	48, // 38: ruumble.foundation.v1.ReactRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	47, // 39: ruumble.foundation.v1.ReactResponse.position:type_name -> ruumble.foundation.v1.Position
+	6,  // 40: ruumble.foundation.v1.ReactResponse.post:type_name -> ruumble.foundation.v1.Post
+	48, // 41: ruumble.foundation.v1.ClearRoomRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	48, // 42: ruumble.foundation.v1.PruneRoomRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	48, // 43: ruumble.foundation.v1.MoveRoomRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	48, // 44: ruumble.foundation.v1.RemoveRoomsRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	48, // 45: ruumble.foundation.v1.ForgetTicketsRequest.actor:type_name -> ruumble.foundation.v1.Actor
+	47, // 46: ruumble.foundation.v1.ClearRoomResponse.position:type_name -> ruumble.foundation.v1.Position
+	47, // 47: ruumble.foundation.v1.PruneRoomResponse.position:type_name -> ruumble.foundation.v1.Position
+	47, // 48: ruumble.foundation.v1.MoveRoomResponse.position:type_name -> ruumble.foundation.v1.Position
+	47, // 49: ruumble.foundation.v1.RemoveRoomsResponse.position:type_name -> ruumble.foundation.v1.Position
+	47, // 50: ruumble.foundation.v1.ForgetTicketsResponse.position:type_name -> ruumble.foundation.v1.Position
+	6,  // 51: ruumble.foundation.v1.ImportBoardRequest.posts:type_name -> ruumble.foundation.v1.Post
+	7,  // 52: ruumble.foundation.v1.ImportBoardRequest.pins:type_name -> ruumble.foundation.v1.Pin
+	18, // 53: ruumble.foundation.v1.ImportBoardRequest.gone:type_name -> ruumble.foundation.v1.ChannelStats
+	15, // 54: ruumble.foundation.v1.ImportBoardRequest.forgotten:type_name -> ruumble.foundation.v1.ForgottenProject
+	47, // 55: ruumble.foundation.v1.ImportBoardResponse.position:type_name -> ruumble.foundation.v1.Position
+	9,  // 56: ruumble.foundation.v1.BoardService.ListPosts:input_type -> ruumble.foundation.v1.ListPostsRequest
+	11, // 57: ruumble.foundation.v1.BoardService.GetPost:input_type -> ruumble.foundation.v1.GetPostRequest
+	13, // 58: ruumble.foundation.v1.BoardService.TicketSources:input_type -> ruumble.foundation.v1.TicketSourcesRequest
+	17, // 59: ruumble.foundation.v1.BoardService.BoardStats:input_type -> ruumble.foundation.v1.BoardStatsRequest
+	21, // 60: ruumble.foundation.v1.BoardService.CreatePost:input_type -> ruumble.foundation.v1.CreatePostRequest
+	23, // 61: ruumble.foundation.v1.BoardService.CopyPost:input_type -> ruumble.foundation.v1.CopyPostRequest
+	25, // 62: ruumble.foundation.v1.BoardService.UpdatePost:input_type -> ruumble.foundation.v1.UpdatePostRequest
+	27, // 63: ruumble.foundation.v1.BoardService.DeletePost:input_type -> ruumble.foundation.v1.DeletePostRequest
+	29, // 64: ruumble.foundation.v1.BoardService.PinPost:input_type -> ruumble.foundation.v1.PinPostRequest
+	31, // 65: ruumble.foundation.v1.BoardService.UnpinPost:input_type -> ruumble.foundation.v1.UnpinPostRequest
+	33, // 66: ruumble.foundation.v1.BoardService.React:input_type -> ruumble.foundation.v1.ReactRequest
+	35, // 67: ruumble.foundation.v1.BoardService.ClearRoom:input_type -> ruumble.foundation.v1.ClearRoomRequest
+	36, // 68: ruumble.foundation.v1.BoardService.PruneRoom:input_type -> ruumble.foundation.v1.PruneRoomRequest
+	37, // 69: ruumble.foundation.v1.BoardService.MoveRoom:input_type -> ruumble.foundation.v1.MoveRoomRequest
+	38, // 70: ruumble.foundation.v1.BoardService.RemoveRooms:input_type -> ruumble.foundation.v1.RemoveRoomsRequest
+	39, // 71: ruumble.foundation.v1.BoardService.ForgetTickets:input_type -> ruumble.foundation.v1.ForgetTicketsRequest
+	45, // 72: ruumble.foundation.v1.BoardService.ImportBoard:input_type -> ruumble.foundation.v1.ImportBoardRequest
+	10, // 73: ruumble.foundation.v1.BoardService.ListPosts:output_type -> ruumble.foundation.v1.ListPostsResponse
+	12, // 74: ruumble.foundation.v1.BoardService.GetPost:output_type -> ruumble.foundation.v1.GetPostResponse
+	16, // 75: ruumble.foundation.v1.BoardService.TicketSources:output_type -> ruumble.foundation.v1.TicketSourcesResponse
+	20, // 76: ruumble.foundation.v1.BoardService.BoardStats:output_type -> ruumble.foundation.v1.BoardStatsResponse
+	22, // 77: ruumble.foundation.v1.BoardService.CreatePost:output_type -> ruumble.foundation.v1.CreatePostResponse
+	24, // 78: ruumble.foundation.v1.BoardService.CopyPost:output_type -> ruumble.foundation.v1.CopyPostResponse
+	26, // 79: ruumble.foundation.v1.BoardService.UpdatePost:output_type -> ruumble.foundation.v1.UpdatePostResponse
+	28, // 80: ruumble.foundation.v1.BoardService.DeletePost:output_type -> ruumble.foundation.v1.DeletePostResponse
+	30, // 81: ruumble.foundation.v1.BoardService.PinPost:output_type -> ruumble.foundation.v1.PinPostResponse
+	32, // 82: ruumble.foundation.v1.BoardService.UnpinPost:output_type -> ruumble.foundation.v1.UnpinPostResponse
+	34, // 83: ruumble.foundation.v1.BoardService.React:output_type -> ruumble.foundation.v1.ReactResponse
+	40, // 84: ruumble.foundation.v1.BoardService.ClearRoom:output_type -> ruumble.foundation.v1.ClearRoomResponse
+	41, // 85: ruumble.foundation.v1.BoardService.PruneRoom:output_type -> ruumble.foundation.v1.PruneRoomResponse
+	42, // 86: ruumble.foundation.v1.BoardService.MoveRoom:output_type -> ruumble.foundation.v1.MoveRoomResponse
+	43, // 87: ruumble.foundation.v1.BoardService.RemoveRooms:output_type -> ruumble.foundation.v1.RemoveRoomsResponse
+	44, // 88: ruumble.foundation.v1.BoardService.ForgetTickets:output_type -> ruumble.foundation.v1.ForgetTicketsResponse
+	46, // 89: ruumble.foundation.v1.BoardService.ImportBoard:output_type -> ruumble.foundation.v1.ImportBoardResponse
+	73, // [73:90] is the sub-list for method output_type
+	56, // [56:73] is the sub-list for method input_type
+	56, // [56:56] is the sub-list for extension type_name
+	56, // [56:56] is the sub-list for extension extendee
+	0,  // [0:56] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_foundation_v1_board_proto_init() }
@@ -3206,7 +3275,7 @@ func file_ruumble_foundation_v1_board_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_foundation_v1_board_proto_rawDesc), len(file_ruumble_foundation_v1_board_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   44,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
