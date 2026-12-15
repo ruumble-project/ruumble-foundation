@@ -88,6 +88,9 @@ func TestBoardService(t *testing.T) {
 	if err != nil || cp.Msg.Post.ChannelId != 3 || cp.Msg.Post.CopiedFrom.GetRoomName() != "Room A" || cp.Msg.Post.CopiedFrom.GetAuthorName() != "Ben" || cp.Msg.Post.Author.GetName() != "Anna" {
 		t.Fatalf("copy: %v %v", cp, err)
 	}
+	if len(cp.Msg.Post.Reactions) != 0 {
+		t.Errorf("reactions stay behind: %v", cp.Msg.Post.Reactions)
+	}
 	if _, err := c.CopyPost(ctx, connect.NewRequest(&foundationv1.CopyPostRequest{Actor: cleo, PostId: cp.Msg.Post.Id, TargetChannelId: 2})); codeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("copy into a room cleo may not enter: %v", err)
 	}

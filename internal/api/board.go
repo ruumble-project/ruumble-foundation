@@ -182,8 +182,13 @@ func (b *board) CopyPost(ctx context.Context, req *connect.Request[foundationv1.
 	if !b.s.cfg.Sessions.SessionEnter(who.CertHash, m.GetActor().GetSession(), target) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("the actor may not enter the target"))
 	}
+	// A copy of a copy keeps naming the original author; reactions and the pin stay behind.
+	author := src.GetAuthor().GetName()
+	if src.CopiedFrom != nil {
+		author = src.CopiedFrom.AuthorName
+	}
 	p := &foundationv1.Post{Id: newID(), ChannelId: target, Kind: src.Kind, Text: src.Text, Language: src.Language, Attachment: src.Attachment, Author: who,
-		CopiedFrom: &foundationv1.CopiedFrom{RoomName: chs[src.ChannelId].Name, AuthorName: src.GetAuthor().GetName()}}
+		CopiedFrom: &foundationv1.CopiedFrom{RoomName: chs[src.ChannelId].Name, AuthorName: author}}
 	res, err := b.run(ctx, who, m.GetActor().GetSession(), &storev1.Command{Command: &storev1.Command_BoardPost{BoardPost: &storev1.BoardPost{Post: p, Copy: true}}})
 	if err != nil {
 		return nil, err
