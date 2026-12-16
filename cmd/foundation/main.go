@@ -105,6 +105,7 @@ func serve() error {
 	adminsPath := flag.String("admins", "", "file of certificate hashes that have every permission, one per line")
 	apiSocket := flag.String("api", "", "Unix socket for the service's foundation API (ADR-0031), e.g. /run/ruumble/foundation.sock; without it no API is served")
 	importPath := flag.String("import-murmur", "", "Murmur 1.5 database to take over into a fresh cluster, once")
+	seedPath := flag.String("seed", "", "store file (store.db of a node that ran on its own, checkpointed) to take over into a fresh cluster, once (ADR-0039)")
 	debugLog := flag.Bool("debug", false, "log more")
 	flag.Parse()
 
@@ -193,6 +194,19 @@ func serve() error {
 	go housekeeping(ctx, cfg.State, func() bool { return raftNode == nil || raftNode.IsLeader() }, log)
 	if *importPath != "" {
 		go importMurmur(ctx, *importPath, cfg.State, log)
+	}
+	if *seedPath != "" {
+		if raftNode == nil {
+			return errors.New("-seed takes a store into a cluster; it needs -cluster")
+		}
+		b, err := os.ReadFile(*seedPath)
+		if err != nil {
+			return err
+		}
+		if err := store.CheckSeed(b, *dataDir); err != nil {
+			return fmt.Errorf("-seed %s: %w", *seedPath, err)
+		}
+		go seedStore(ctx, b, cfg.State, log)
 	}
 	meshDone := make(chan struct{})
 	if m != nil {
@@ -473,6 +487,31 @@ func importMurmur(ctx context.Context, path string, state voice.State, log *slog
 			log.Warn("import refused", "reason", res.Error)
 		default:
 			log.Info("import done", "channels", rep.Channels, "users", rep.Users, "groups", rep.Groups, "acl", rep.ACL, "bans", rep.Bans)
+		}
+		return
+	}
+}
+
+// seedStore takes the store of a node that ran on its own into the cluster once a leader is in reach (ADR-0039). A
+// cluster with data refuses it, so starting a node with the flag again does nothing.
+func seedStore(ctx context.Context, b []byte, state voice.State, log *slog.Logger) {
+	cmd := &storev1.Command{Command: &storev1.Command_SeedStore{SeedStore: &storev1.SeedStore{Store: b}}}
+	for ctx.Err() == nil {
+		pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		res, err := state.Propose(pctx, cmd)
+		cancel()
+		switch {
+		case err != nil:
+			log.Info("seed waits for the cluster", "err", err)
+			select {
+			case <-ctx.Done():
+			case <-time.After(2 * time.Second):
+			}
+			continue
+		case res.Error != "":
+			log.Warn("seed refused", "reason", res.Error)
+		default:
+			log.Info("seed done", "bytes", len(b))
 		}
 		return
 	}

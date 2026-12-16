@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -242,3 +243,65 @@ func (nopHandler) PeerDeliver(uint32, *nodev1.Deliver)         {}
 func (nopHandler) PeerVoice(uint32, *nodev1.Voice)             {}
 func (nopHandler) PeerDown(uint32)                             {}
 func (nopHandler) Majority(bool)                               {}
+
+// A fresh cluster takes over the store of a node that ran on its own (ADR-0039): every node ends with the same
+// store and goes on from the seed's index, however many entries the single node had counted; a second seed is
+// refused, and so is a file that is not a store.
+func TestSeedFromASingleNodeStore(t *testing.T) {
+	dir := t.TempDir()
+	single, err := store.Open(filepath.Join(dir, "single.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := &Local{Store: single}
+	for i := range 50 {
+		if _, err := local.Propose(context.Background(), createChannel(fmt.Sprintf("S%d", i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	name, err := single.SnapshotFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	single.Close()
+	seed, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CheckSeed(seed, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CheckSeed([]byte("not a store"), dir); err == nil {
+		t.Error("garbage passed the check")
+	}
+
+	c := newCluster(t, 3)
+	follower := (c.leader() + 1) % 3
+	bad, err := c.nodes[follower].n.Propose(context.Background(), &storev1.Command{Command: &storev1.Command_SeedStore{SeedStore: &storev1.SeedStore{Store: []byte("not a store")}}})
+	if err != nil || bad.Error == "" {
+		t.Fatalf("garbage seed: %+v %v", bad, err)
+	}
+	res, err := c.nodes[follower].n.Propose(context.Background(), &storev1.Command{Command: &storev1.Command_SeedStore{SeedStore: &storev1.SeedStore{Store: seed}}})
+	if err != nil || res.Error != "" {
+		t.Fatalf("seed: %+v %v", res, err)
+	}
+	c.waitChannels(51)
+	if _, err := c.nodes[c.leader()].n.Propose(context.Background(), createChannel("After")); err != nil {
+		t.Fatal(err)
+	}
+	c.waitChannels(52)
+	again, err := c.nodes[follower].n.Propose(context.Background(), &storev1.Command{Command: &storev1.Command_SeedStore{SeedStore: &storev1.SeedStore{Store: seed}}})
+	if err != nil || again.Error == "" {
+		t.Fatalf("second seed: %+v %v", again, err)
+	}
+	// A node that restarts goes on from its store, past snapshots, with the seed in place.
+	c.stop(follower)
+	for i := range 6 {
+		if _, err := c.nodes[c.leader()].n.Propose(context.Background(), createChannel(fmt.Sprintf("L%d", i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(500 * time.Millisecond)
+	c.start(follower)
+	c.waitChannels(58)
+}

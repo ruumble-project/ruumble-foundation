@@ -76,6 +76,7 @@ type Command struct {
 	//	*Command_KeyNotice
 	//	*Command_KeyRevoke
 	//	*Command_KeyImport
+	//	*Command_SeedStore
 	Command       isCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -508,6 +509,15 @@ func (x *Command) GetKeyImport() *KeyImport {
 	return nil
 }
 
+func (x *Command) GetSeedStore() *SeedStore {
+	if x != nil {
+		if x, ok := x.Command.(*Command_SeedStore); ok {
+			return x.SeedStore
+		}
+	}
+	return nil
+}
+
 type isCommand_Command interface {
 	isCommand_Command()
 }
@@ -676,6 +686,10 @@ type Command_KeyImport struct {
 	KeyImport *KeyImport `protobuf:"bytes,114,opt,name=key_import,json=keyImport,proto3,oneof"`
 }
 
+type Command_SeedStore struct {
+	SeedStore *SeedStore `protobuf:"bytes,120,opt,name=seed_store,json=seedStore,proto3,oneof"`
+}
+
 func (*Command_CreateChannel) isCommand_Command() {}
 
 func (*Command_UpdateChannel) isCommand_Command() {}
@@ -757,6 +771,8 @@ func (*Command_KeyNotice) isCommand_Command() {}
 func (*Command_KeyRevoke) isCommand_Command() {}
 
 func (*Command_KeyImport) isCommand_Command() {}
+
+func (*Command_SeedStore) isCommand_Command() {}
 
 // Who asked. Permission was checked by the node that took the request (ADR-0035: the -admins file until ACLs).
 type Actor struct {
@@ -3798,11 +3814,58 @@ func (x *KeyImport) GetKeys() []*v1.ImportedKey {
 	return nil
 }
 
+// The whole store of a node that ran on its own, as one file (SQLite, checkpointed), into the empty store of a fresh
+// cluster (ADR-0039). Applying replaces the store with the file and writes this entry's index as applied. Refused
+// when the store holds anything beyond the root channel, or the file is not a store.
+type SeedStore struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Store         []byte                 `protobuf:"bytes,1,opt,name=store,proto3" json:"store,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SeedStore) Reset() {
+	*x = SeedStore{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SeedStore) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SeedStore) ProtoMessage() {}
+
+func (x *SeedStore) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SeedStore.ProtoReflect.Descriptor instead.
+func (*SeedStore) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *SeedStore) GetStore() []byte {
+	if x != nil {
+		return x.Store
+	}
+	return nil
+}
+
 var File_ruumble_store_v1_store_proto protoreflect.FileDescriptor
 
 const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
-	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\x1a!ruumble/foundation/v1/board.proto\x1a'ruumble/foundation/v1/maintenance.proto\x1a#ruumble/foundation/v1/pairing.proto\x1a%ruumble/foundation/v1/taskboard.proto\"\xc9\x16\n" +
+	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\x1a!ruumble/foundation/v1/board.proto\x1a'ruumble/foundation/v1/maintenance.proto\x1a#ruumble/foundation/v1/pairing.proto\x1a%ruumble/foundation/v1/taskboard.proto\"\x87\x17\n" +
 	"\aCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12-\n" +
 	"\x13proposed_at_unix_ms\x18\x02 \x01(\x03R\x10proposedAtUnixMs\x12-\n" +
@@ -3863,7 +3926,9 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
 	"key_revoke\x18q \x01(\v2\x1b.ruumble.store.v1.KeyRevokeH\x00R\tkeyRevoke\x12<\n" +
 	"\n" +
-	"key_import\x18r \x01(\v2\x1b.ruumble.store.v1.KeyImportH\x00R\tkeyImportB\t\n" +
+	"key_import\x18r \x01(\v2\x1b.ruumble.store.v1.KeyImportH\x00R\tkeyImport\x12<\n" +
+	"\n" +
+	"seed_store\x18x \x01(\v2\x1b.ruumble.store.v1.SeedStoreH\x00R\tseedStoreB\t\n" +
 	"\acommand\"R\n" +
 	"\x05Actor\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x18\n" +
@@ -4105,7 +4170,9 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\tKeyRevoke\x12!\n" +
 	"\ftoken_sha256\x18\x01 \x01(\tR\vtokenSha256\"C\n" +
 	"\tKeyImport\x126\n" +
-	"\x04keys\x18\x01 \x03(\v2\".ruumble.foundation.v1.ImportedKeyR\x04keysB\xd0\x01\n" +
+	"\x04keys\x18\x01 \x03(\v2\".ruumble.foundation.v1.ImportedKeyR\x04keys\"!\n" +
+	"\tSeedStore\x12\x14\n" +
+	"\x05store\x18\x01 \x01(\fR\x05storeB\xd0\x01\n" +
 	"\x14com.ruumble.store.v1B\n" +
 	"StoreProtoP\x01ZJgithub.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1;storev1\xa2\x02\x03RSX\xaa\x02\x10Ruumble.Store.V1\xca\x02\x10Ruumble\\Store\\V1\xe2\x02\x1cRuumble\\Store\\V1\\GPBMetadata\xea\x02\x12Ruumble::Store::V1b\x06proto3"
 
@@ -4121,7 +4188,7 @@ func file_ruumble_store_v1_store_proto_rawDescGZIP() []byte {
 	return file_ruumble_store_v1_store_proto_rawDescData
 }
 
-var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
 var file_ruumble_store_v1_store_proto_goTypes = []any{
 	(*Command)(nil),             // 0: ruumble.store.v1.Command
 	(*Actor)(nil),               // 1: ruumble.store.v1.Actor
@@ -4174,16 +4241,17 @@ var file_ruumble_store_v1_store_proto_goTypes = []any{
 	(*KeyNotice)(nil),           // 48: ruumble.store.v1.KeyNotice
 	(*KeyRevoke)(nil),           // 49: ruumble.store.v1.KeyRevoke
 	(*KeyImport)(nil),           // 50: ruumble.store.v1.KeyImport
-	(*v1.TaskRequest)(nil),      // 51: ruumble.foundation.v1.TaskRequest
-	(*v1.Post)(nil),             // 52: ruumble.foundation.v1.Post
-	(*v1.DeviceKey)(nil),        // 53: ruumble.foundation.v1.DeviceKey
-	(v1.TaskAction)(0),          // 54: ruumble.foundation.v1.TaskAction
-	(*v1.Person)(nil),           // 55: ruumble.foundation.v1.Person
-	(v1.ThanksMotif)(0),         // 56: ruumble.foundation.v1.ThanksMotif
-	(*v1.BuildingSettings)(nil), // 57: ruumble.foundation.v1.BuildingSettings
-	(*v1.ChannelStats)(nil),     // 58: ruumble.foundation.v1.ChannelStats
-	(*v1.ForgottenProject)(nil), // 59: ruumble.foundation.v1.ForgottenProject
-	(*v1.ImportedKey)(nil),      // 60: ruumble.foundation.v1.ImportedKey
+	(*SeedStore)(nil),           // 51: ruumble.store.v1.SeedStore
+	(*v1.TaskRequest)(nil),      // 52: ruumble.foundation.v1.TaskRequest
+	(*v1.Post)(nil),             // 53: ruumble.foundation.v1.Post
+	(*v1.DeviceKey)(nil),        // 54: ruumble.foundation.v1.DeviceKey
+	(v1.TaskAction)(0),          // 55: ruumble.foundation.v1.TaskAction
+	(*v1.Person)(nil),           // 56: ruumble.foundation.v1.Person
+	(v1.ThanksMotif)(0),         // 57: ruumble.foundation.v1.ThanksMotif
+	(*v1.BuildingSettings)(nil), // 58: ruumble.foundation.v1.BuildingSettings
+	(*v1.ChannelStats)(nil),     // 59: ruumble.foundation.v1.ChannelStats
+	(*v1.ForgottenProject)(nil), // 60: ruumble.foundation.v1.ForgottenProject
+	(*v1.ImportedKey)(nil),      // 61: ruumble.foundation.v1.ImportedKey
 }
 var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	1,  // 0: ruumble.store.v1.Command.actor:type_name -> ruumble.store.v1.Actor
@@ -4228,42 +4296,43 @@ var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	48, // 39: ruumble.store.v1.Command.key_notice:type_name -> ruumble.store.v1.KeyNotice
 	49, // 40: ruumble.store.v1.Command.key_revoke:type_name -> ruumble.store.v1.KeyRevoke
 	50, // 41: ruumble.store.v1.Command.key_import:type_name -> ruumble.store.v1.KeyImport
-	3,  // 42: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
-	4,  // 43: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 44: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
-	11, // 45: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
-	11, // 46: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
-	15, // 47: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
-	16, // 48: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
-	11, // 49: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
-	4,  // 50: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 51: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
-	51, // 52: ruumble.store.v1.Result.task_request:type_name -> ruumble.foundation.v1.TaskRequest
-	52, // 53: ruumble.store.v1.Result.post:type_name -> ruumble.foundation.v1.Post
-	53, // 54: ruumble.store.v1.Result.keys:type_name -> ruumble.foundation.v1.DeviceKey
-	22, // 55: ruumble.store.v1.SetEquipment.equipment:type_name -> ruumble.store.v1.Equipment
-	22, // 56: ruumble.store.v1.ChannelEquipment.equipment:type_name -> ruumble.store.v1.Equipment
-	23, // 57: ruumble.store.v1.ImportEquipment.channels:type_name -> ruumble.store.v1.ChannelEquipment
-	51, // 58: ruumble.store.v1.TaskAsk.request:type_name -> ruumble.foundation.v1.TaskRequest
-	54, // 59: ruumble.store.v1.TaskAct.action:type_name -> ruumble.foundation.v1.TaskAction
-	55, // 60: ruumble.store.v1.TaskAct.actor:type_name -> ruumble.foundation.v1.Person
-	55, // 61: ruumble.store.v1.TaskThank.actor:type_name -> ruumble.foundation.v1.Person
-	56, // 62: ruumble.store.v1.TaskThank.motif:type_name -> ruumble.foundation.v1.ThanksMotif
-	51, // 63: ruumble.store.v1.TaskImport.requests:type_name -> ruumble.foundation.v1.TaskRequest
-	52, // 64: ruumble.store.v1.BoardPost.post:type_name -> ruumble.foundation.v1.Post
-	55, // 65: ruumble.store.v1.BoardReact.person:type_name -> ruumble.foundation.v1.Person
-	57, // 66: ruumble.store.v1.SetBuildingSettings.settings:type_name -> ruumble.foundation.v1.BuildingSettings
-	52, // 67: ruumble.store.v1.BoardImport.posts:type_name -> ruumble.foundation.v1.Post
-	35, // 68: ruumble.store.v1.BoardImport.pins:type_name -> ruumble.store.v1.BoardPin
-	58, // 69: ruumble.store.v1.BoardImport.gone:type_name -> ruumble.foundation.v1.ChannelStats
-	59, // 70: ruumble.store.v1.BoardImport.forgotten:type_name -> ruumble.foundation.v1.ForgottenProject
-	57, // 71: ruumble.store.v1.BoardImport.settings:type_name -> ruumble.foundation.v1.BuildingSettings
-	60, // 72: ruumble.store.v1.KeyImport.keys:type_name -> ruumble.foundation.v1.ImportedKey
-	73, // [73:73] is the sub-list for method output_type
-	73, // [73:73] is the sub-list for method input_type
-	73, // [73:73] is the sub-list for extension type_name
-	73, // [73:73] is the sub-list for extension extendee
-	0,  // [0:73] is the sub-list for field type_name
+	51, // 42: ruumble.store.v1.Command.seed_store:type_name -> ruumble.store.v1.SeedStore
+	3,  // 43: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
+	4,  // 44: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 45: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
+	11, // 46: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
+	11, // 47: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
+	15, // 48: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
+	16, // 49: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
+	11, // 50: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
+	4,  // 51: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 52: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
+	52, // 53: ruumble.store.v1.Result.task_request:type_name -> ruumble.foundation.v1.TaskRequest
+	53, // 54: ruumble.store.v1.Result.post:type_name -> ruumble.foundation.v1.Post
+	54, // 55: ruumble.store.v1.Result.keys:type_name -> ruumble.foundation.v1.DeviceKey
+	22, // 56: ruumble.store.v1.SetEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	22, // 57: ruumble.store.v1.ChannelEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	23, // 58: ruumble.store.v1.ImportEquipment.channels:type_name -> ruumble.store.v1.ChannelEquipment
+	52, // 59: ruumble.store.v1.TaskAsk.request:type_name -> ruumble.foundation.v1.TaskRequest
+	55, // 60: ruumble.store.v1.TaskAct.action:type_name -> ruumble.foundation.v1.TaskAction
+	56, // 61: ruumble.store.v1.TaskAct.actor:type_name -> ruumble.foundation.v1.Person
+	56, // 62: ruumble.store.v1.TaskThank.actor:type_name -> ruumble.foundation.v1.Person
+	57, // 63: ruumble.store.v1.TaskThank.motif:type_name -> ruumble.foundation.v1.ThanksMotif
+	52, // 64: ruumble.store.v1.TaskImport.requests:type_name -> ruumble.foundation.v1.TaskRequest
+	53, // 65: ruumble.store.v1.BoardPost.post:type_name -> ruumble.foundation.v1.Post
+	56, // 66: ruumble.store.v1.BoardReact.person:type_name -> ruumble.foundation.v1.Person
+	58, // 67: ruumble.store.v1.SetBuildingSettings.settings:type_name -> ruumble.foundation.v1.BuildingSettings
+	53, // 68: ruumble.store.v1.BoardImport.posts:type_name -> ruumble.foundation.v1.Post
+	35, // 69: ruumble.store.v1.BoardImport.pins:type_name -> ruumble.store.v1.BoardPin
+	59, // 70: ruumble.store.v1.BoardImport.gone:type_name -> ruumble.foundation.v1.ChannelStats
+	60, // 71: ruumble.store.v1.BoardImport.forgotten:type_name -> ruumble.foundation.v1.ForgottenProject
+	58, // 72: ruumble.store.v1.BoardImport.settings:type_name -> ruumble.foundation.v1.BuildingSettings
+	61, // 73: ruumble.store.v1.KeyImport.keys:type_name -> ruumble.foundation.v1.ImportedKey
+	74, // [74:74] is the sub-list for method output_type
+	74, // [74:74] is the sub-list for method input_type
+	74, // [74:74] is the sub-list for extension type_name
+	74, // [74:74] is the sub-list for extension extendee
+	0,  // [0:74] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_store_v1_store_proto_init() }
@@ -4313,6 +4382,7 @@ func file_ruumble_store_v1_store_proto_init() {
 		(*Command_KeyNotice)(nil),
 		(*Command_KeyRevoke)(nil),
 		(*Command_KeyImport)(nil),
+		(*Command_SeedStore)(nil),
 	}
 	file_ruumble_store_v1_store_proto_msgTypes[2].OneofWrappers = []any{}
 	file_ruumble_store_v1_store_proto_msgTypes[6].OneofWrappers = []any{}
@@ -4324,7 +4394,7 @@ func file_ruumble_store_v1_store_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_store_v1_store_proto_rawDesc), len(file_ruumble_store_v1_store_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   51,
+			NumMessages:   52,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -206,6 +206,12 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 		s.mu.Unlock()
 		return nil, nil
 	}
+	if c, ok := cmd.Command.(*storev1.Command_SeedStore); ok {
+		if done, res, err := s.seed(index, cmd, c.SeedStore.Store); done {
+			return res, err
+		}
+		// Not an empty store or not a store file: refused like any other command, below.
+	}
 	tx, err := s.db.Begin()
 	if err != nil {
 		s.mu.Unlock()
@@ -362,6 +368,8 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return keyRevoke(tx, c.KeyRevoke)
 	case *storev1.Command_KeyImport:
 		return keyImport(tx, c.KeyImport)
+	case *storev1.Command_SeedStore:
+		return nil, Change{}, refuse("the seed goes into an empty store only, and only as a store file")
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)

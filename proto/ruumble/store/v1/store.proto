@@ -58,6 +58,7 @@ message Command {
     KeyNotice key_notice = 112;
     KeyRevoke key_revoke = 113;
     KeyImport key_import = 114;
+    SeedStore seed_store = 120;
   }
 }
 
@@ -419,4 +420,11 @@ message KeyRevoke {
 // The service's tokens.json, once, into a store without keys (ADR-0038).
 message KeyImport {
   repeated ruumble.foundation.v1.ImportedKey keys = 1;
+}
+
+// The whole store of a node that ran on its own, as one file (SQLite, checkpointed), into the empty store of a fresh
+// cluster (ADR-0039). Applying replaces the store with the file and writes this entry's index as applied. Refused
+// when the store holds anything beyond the root channel, or the file is not a store.
+message SeedStore {
+  bytes store = 1;
 }

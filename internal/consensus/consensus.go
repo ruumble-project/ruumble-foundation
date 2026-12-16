@@ -256,7 +256,7 @@ func (n *Node) append(ctx context.Context, b []byte) (uint64, []byte, error) {
 		return 0, nil, errRetry
 	}
 	var resp nodev1.CommandResponse
-	if err := (protodelim.UnmarshalOptions{MaxSize: 1 << 20}).UnmarshalFrom(bufio.NewReader(conn), &resp); err != nil {
+	if err := (protodelim.UnmarshalOptions{MaxSize: store.MaxSeed + 1<<20}).UnmarshalFrom(bufio.NewReader(conn), &resp); err != nil {
 		return 0, nil, errRetry
 	}
 	switch resp.Error {
@@ -289,7 +289,7 @@ func (n *Node) serveCommand(peer uint32, conn net.Conn) {
 	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(n.cfg.Timing.Wait + time.Second))
 	var req nodev1.CommandRequest
-	if err := (protodelim.UnmarshalOptions{MaxSize: 1 << 20}).UnmarshalFrom(bufio.NewReader(conn), &req); err != nil {
+	if err := (protodelim.UnmarshalOptions{MaxSize: store.MaxSeed + 1<<20}).UnmarshalFrom(bufio.NewReader(conn), &req); err != nil {
 		return
 	}
 	resp := &nodev1.CommandResponse{Term: n.Term()}
