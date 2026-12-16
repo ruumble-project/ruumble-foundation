@@ -33,6 +33,8 @@ type State interface {
 	Equipment() (map[uint32]store.Equipment, error)
 	// Tasks are the task board's requests (ADR-0038).
 	Tasks() ([]*foundationv1.TaskRequest, error)
+	// Keys of paired browsers (ADR-0038).
+	Keys() ([]store.Key, error)
 }
 
 // Mumble's permission bits, as spec/rules/mumble-acl.md Section 2 lists them.
@@ -185,6 +187,9 @@ func (s *Server) StoreChanged(ch store.Change) {
 	}
 	if ch.Tasks || ch.Reset {
 		s.loadTasks()
+	}
+	if ch.Keys || ch.Reset {
+		s.loadKeys()
 	}
 	for _, e := range ch.TaskEvents {
 		s.taskEvent(e)

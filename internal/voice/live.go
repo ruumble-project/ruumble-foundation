@@ -108,6 +108,9 @@ func (s *Server) Live() *foundationv1.Snapshot {
 		snap.Users = append(snap.Users, lu)
 	}
 	sort.Slice(snap.Users, func(i, j int) bool { return snap.Users[i].Session < snap.Users[j].Session })
+	for _, k := range s.keys {
+		snap.Keys = append(snap.Keys, proto.Clone(k).(*foundationv1.DeviceKey))
+	}
 	for _, r := range s.tasks {
 		snap.TaskRequests = append(snap.TaskRequests, proto.Clone(r).(*foundationv1.TaskRequest))
 	}
@@ -267,6 +270,23 @@ func (s *Server) loadTasks() {
 		return
 	}
 	s.tasks = t
+	s.liveChanged()
+}
+
+// loadKeys reads the keys of paired browsers from the store. Called with s.mu held, or before the server runs.
+func (s *Server) loadKeys() {
+	if s.cfg.State == nil {
+		return
+	}
+	keys, err := s.cfg.State.Keys()
+	if err != nil {
+		s.log.Error("reading keys", "err", err)
+		return
+	}
+	s.keys = s.keys[:0:0]
+	for _, k := range keys {
+		s.keys = append(s.keys, k.Proto())
+	}
 	s.liveChanged()
 }
 

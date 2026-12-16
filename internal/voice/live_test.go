@@ -3,6 +3,7 @@ package voice
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -140,6 +141,25 @@ func TestLiveEquipmentAndSessionWrite(t *testing.T) {
 	if s.SessionWrite(adminHash(t), sb, 1) || s.SessionWrite("", sb, 1) {
 		t.Error("bob's session is not the admin's, and bob has no Write")
 	}
+}
+
+// Keys of paired browsers come with the snapshot, and a revoked key leaves it.
+func TestLiveKeys(t *testing.T) {
+	s, _ := start(t)
+	hash := strings.Repeat("ab", 32)
+	propose := func(cmd *storev1.Command) {
+		t.Helper()
+		if res, err := s.cfg.State.Propose(context.Background(), cmd); err != nil || res.Error != "" {
+			t.Fatal(res, err)
+		}
+	}
+	propose(&storev1.Command{Command: &storev1.Command_KeyIssue{KeyIssue: &storev1.KeyIssue{TokenSha256: hash, CertHash: strings.Repeat("c", 40), Name: "carla"}}})
+	snap := liveUntil(t, s, func(snap *foundationv1.Snapshot) bool { return len(snap.Keys) == 1 })
+	if k := snap.Keys[0]; k.TokenSha256 != hash || k.Name != "carla" {
+		t.Errorf("key %v", k)
+	}
+	propose(&storev1.Command{Command: &storev1.Command_KeyRevoke{KeyRevoke: &storev1.KeyRevoke{TokenSha256: hash}}})
+	liveUntil(t, s, func(snap *foundationv1.Snapshot) bool { return len(snap.Keys) == 0 })
 }
 
 // Task board requests come with the snapshot; their events go to the event watchers right away.

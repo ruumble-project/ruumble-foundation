@@ -81,7 +81,10 @@ everyone on every node with their permissions and statuses, and a new one after 
 status after 90 days); and `EquipmentService` (rooms' and floors' equipment; setting it needs Mumble's Write on the
 channel, which the node checks for the session named as actor; a one-time import of the service's `equipment.json`);
 and `TaskBoardService` (the task board: the rules in `internal/taskboard`, checked against the site office's
-`spec/rules/taskboard.json`; every change sends a `TaskEvent` on the Watch; the leader clears done requests).
+`spec/rules/taskboard.json`; every change sends a `TaskEvent` on the Watch; the leader clears done requests); `BoardService`, `BlobService` and
+`MaintenanceService` (the board with its files and the building settings); and `PairingService` (the keys of paired
+browsers by the SHA-256 of their tokens, carried in the snapshot; revoking someone else's key needs Write on the
+root; a one-time import of the service's `tokens.json`).
 
 ## Taking over a Murmur server
 

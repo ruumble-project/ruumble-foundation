@@ -7,6 +7,7 @@ package ruumble.foundation.v1;
 import "ruumble/foundation/v1/board.proto";
 import "ruumble/foundation/v1/common.proto";
 import "ruumble/foundation/v1/equipment.proto";
+import "ruumble/foundation/v1/pairing.proto";
 import "ruumble/foundation/v1/status.proto";
 import "ruumble/foundation/v1/taskboard.proto";
 
@@ -48,6 +49,8 @@ message Snapshot {
   repeated ChannelEquipment equipment = 4;
   // Every request on every task board, oldest first (TaskBoardService).
   repeated TaskRequest task_requests = 5;
+  // Every key of a paired browser (PairingService), oldest first.
+  repeated DeviceKey keys = 6;
 }
 
 message ServerInfo {

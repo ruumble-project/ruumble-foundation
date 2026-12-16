@@ -21,6 +21,7 @@ type State interface {
 	StatusOf(certHash string) (store.StatusEntry, error)
 	Equipment() (map[uint32]store.Equipment, error)
 	Tasks() ([]*foundationv1.TaskRequest, error)
+	Keys() ([]store.Key, error)
 }
 
 // Sessions is what the API asks the voice server about connected people, for commands that need a permission.

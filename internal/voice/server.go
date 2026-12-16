@@ -119,7 +119,9 @@ type Server struct {
 	// equipment of rooms and floors that differs from the defaults (live.go).
 	equipment map[uint32]store.Equipment
 	// tasks are the task board's requests; eventWatchers get its events (live.go).
-	tasks         []*foundationv1.TaskRequest
+	tasks []*foundationv1.TaskRequest
+	// keys of paired browsers, as the snapshot carries them (live.go).
+	keys          []*foundationv1.DeviceKey
 	eventWatchers map[chan *foundationv1.TaskEvent]bool
 	boardWatchers map[chan *foundationv1.BoardEvent]bool
 }
@@ -154,6 +156,7 @@ func New(cfg Config) *Server {
 	s.loadStatuses()
 	s.loadEquipment()
 	s.loadTasks()
+	s.loadKeys()
 	return s
 }
 

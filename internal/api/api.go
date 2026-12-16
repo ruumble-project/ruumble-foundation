@@ -83,6 +83,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle(foundationv1connect.NewEquipmentServiceHandler(&equipment{s}))
 	mux.Handle(foundationv1connect.NewTaskBoardServiceHandler(&tasks{s}))
 	mux.Handle(foundationv1connect.NewBlobServiceHandler(&blobs{s}))
+	mux.Handle(foundationv1connect.NewPairingServiceHandler(&pairing{s}))
 	bd := &board{s}
 	mux.Handle(foundationv1connect.NewBoardServiceHandler(bd))
 	mux.Handle(foundationv1connect.NewMaintenanceServiceHandler(&maintenance{bd}))

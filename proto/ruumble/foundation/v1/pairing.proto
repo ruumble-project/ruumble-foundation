@@ -1,0 +1,110 @@
+// Keys of paired browsers (ADR-0004, ADR-0012, ADR-0015 and ADR-0017 in the server), owned by the foundation since
+// ADR-0038. The foundation never sees a device token: the service hands over its SHA-256. The Watch snapshot carries
+// every key, so reads need no call; every RPC here is a command, applied through Raft.
+syntax = "proto3";
+
+package ruumble.foundation.v1;
+
+import "ruumble/foundation/v1/common.proto";
+
+service PairingService {
+  // A new key for a browser the service paired with a link or a code. Without an actor: the service checked the
+  // link or code. Created and last used are the time the node took the request; no plugin address was told yet.
+  // already_exists for a token hash that is stored.
+  rpc IssueKey(IssueKeyRequest) returns (IssueKeyResponse);
+  // A web UI connected with this key: last used becomes now when it is an hour old or more, and the device label is
+  // set when the key has none. The node proposes nothing when neither applies. not_found for an unknown key.
+  rpc TouchKey(TouchKeyRequest) returns (TouchKeyResponse);
+  // The person's keys created in the last 30 days that plugin connections from this address were not told about;
+  // the address is remembered with each of them (the last 5 addresses per key). Keys from before ADR-0017 in the
+  // server are never told. The node proposes nothing when there is none.
+  rpc NoticeKeys(NoticeKeysRequest) returns (NoticeKeysResponse);
+  // Removes a key. By the hash of its token: whoever holds the token (logging out), without an actor. By its id
+  // (the first 16 hex digits of the token hash): the actor's own key, or anyone's when the actor is connected and
+  // has Mumble's Write permission on the root channel; permission_denied otherwise. not_found for an unknown key.
+  rpc RevokeKey(RevokeKeyRequest) returns (RevokeKeyResponse);
+  // Takes over the service's tokens.json once (ADR-0038). Without an actor; failed_precondition when keys are
+  // stored already. Entries without a valid token hash or certificate hash are skipped.
+  rpc ImportKeys(ImportKeysRequest) returns (ImportKeysResponse);
+}
+
+message DeviceKey {
+  // SHA-256 of the device token, 64 hex digits. Its first 16 digits are the key's public id.
+  string token_sha256 = 1;
+  // SHA-1 of the owner's client certificate, 40 hex digits.
+  string cert_hash = 2;
+  // The owner's Mumble name at pairing.
+  string name = 3;
+  int64 created_unix_ms = 4;
+  // "Firefox on Linux": browser family and system (ADR-0015 in the server); empty when not known.
+  string device = 5;
+  // 0 when not known.
+  int64 last_used_unix_ms = 6;
+}
+
+message IssueKeyRequest {
+  string token_sha256 = 1;
+  string cert_hash = 2;
+  string name = 3;
+  string device = 4;
+}
+
+message IssueKeyResponse {
+  Position position = 1;
+  DeviceKey key = 2;
+}
+
+message TouchKeyRequest {
+  string token_sha256 = 1;
+  // The label of the browser connecting now; used only when the key has none.
+  string device = 2;
+}
+
+message TouchKeyResponse {
+  Position position = 1;
+  DeviceKey key = 2;
+}
+
+message NoticeKeysRequest {
+  string cert_hash = 1;
+  // The plugin connection's address, as the service writes it.
+  string address = 2;
+}
+
+message NoticeKeysResponse {
+  Position position = 1;
+  // Oldest first.
+  repeated DeviceKey keys = 2;
+}
+
+message RevokeKeyRequest {
+  Actor actor = 1;
+  oneof key {
+    string token_sha256 = 2;
+    string id = 3;
+  }
+}
+
+message RevokeKeyResponse {
+  Position position = 1;
+  // The key as it was.
+  DeviceKey key = 2;
+}
+
+message ImportedKey {
+  DeviceKey key = 1;
+  // Plugin addresses already told about the key.
+  repeated string noticed = 2;
+  // A key from before ADR-0017 in the server: never told.
+  bool never_notice = 3;
+}
+
+message ImportKeysRequest {
+  repeated ImportedKey keys = 1;
+}
+
+message ImportKeysResponse {
+  Position position = 1;
+  // How many keys were taken over.
+  uint32 imported = 2;
+}

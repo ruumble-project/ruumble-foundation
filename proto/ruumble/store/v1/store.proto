@@ -6,6 +6,7 @@ package ruumble.store.v1;
 
 import "ruumble/foundation/v1/board.proto";
 import "ruumble/foundation/v1/maintenance.proto";
+import "ruumble/foundation/v1/pairing.proto";
 import "ruumble/foundation/v1/taskboard.proto";
 
 // One log entry: a command, stamped before Raft by the node that took the request. Applying it uses nothing else.
@@ -52,6 +53,11 @@ message Command {
     SetBuildingSettings set_building_settings = 101;
     BoardCleanup board_cleanup = 102;
     BoardImport board_import = 103;
+    KeyIssue key_issue = 110;
+    KeyTouch key_touch = 111;
+    KeyNotice key_notice = 112;
+    KeyRevoke key_revoke = 113;
+    KeyImport key_import = 114;
   }
 }
 
@@ -219,6 +225,8 @@ message Result {
   ruumble.foundation.v1.Post post = 8;
   // Posts a board command removed or moved.
   uint32 posts = 9;
+  // Keys a pairing command made, changed, told about or removed.
+  repeated ruumble.foundation.v1.DeviceKey keys = 10;
 }
 
 // Sets the actor's status (ADR-0018 in the server). The text is already one line with single spaces; the node that
@@ -380,4 +388,35 @@ message BoardImport {
   repeated ruumble.foundation.v1.ChannelStats gone = 3;
   repeated ruumble.foundation.v1.ForgottenProject forgotten = 4;
   ruumble.foundation.v1.BuildingSettings settings = 5;
+}
+
+// A new key of a paired browser (ADR-0038); created and last used are proposed_at_unix_ms.
+message KeyIssue {
+  string token_sha256 = 1;
+  string cert_hash = 2;
+  string name = 3;
+  string device = 4;
+}
+
+// A web UI connected with the key: last used becomes proposed_at_unix_ms when it is an hour old or more, the device
+// label is set when the key has none.
+message KeyTouch {
+  string token_sha256 = 1;
+  string device = 2;
+}
+
+// The person's keys created in the 30 days before proposed_at_unix_ms that were not told to the address yet.
+message KeyNotice {
+  string cert_hash = 1;
+  string address = 2;
+}
+
+// Removes a key; the node that took the request checked who may.
+message KeyRevoke {
+  string token_sha256 = 1;
+}
+
+// The service's tokens.json, once, into a store without keys (ADR-0038).
+message KeyImport {
+  repeated ruumble.foundation.v1.ImportedKey keys = 1;
 }

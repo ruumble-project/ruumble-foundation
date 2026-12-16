@@ -67,3 +67,7 @@ func (n *Node) Equipment() (map[uint32]store.Equipment, error)  { return n.store
 // Tasks reads the task board's requests from the store (ADR-0038).
 func (l *Local) Tasks() ([]*foundationv1.TaskRequest, error) { return l.Store.Tasks() }
 func (n *Node) Tasks() ([]*foundationv1.TaskRequest, error)  { return n.store.Tasks() }
+
+// Keys are the keys of paired browsers (ADR-0038).
+func (l *Local) Keys() ([]store.Key, error) { return l.Store.Keys() }
+func (n *Node) Keys() ([]store.Key, error)  { return n.store.Keys() }

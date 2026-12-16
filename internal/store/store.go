@@ -68,6 +68,8 @@ type Change struct {
 	TaskEvents []*foundationv1.TaskEvent
 	// BoardEvents is what happened on boards, for the Watch.
 	BoardEvents []*foundationv1.BoardEvent
+	// Keys says keys of paired browsers were issued, touched, revoked or imported.
+	Keys bool
 }
 
 // Store is one node's store.
@@ -114,7 +116,7 @@ func (s *Store) open() error {
 		return err
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema + statusesSchema + equipmentSchema + tasksSchema + boardSchema); err != nil {
+	if _, err := db.Exec(schema + usersSchema + bansSchema + aclSchema + statusesSchema + equipmentSchema + tasksSchema + boardSchema + keysSchema); err != nil {
 		db.Close()
 		return fmt.Errorf("store %s: %w", s.path, err)
 	}
@@ -267,7 +269,7 @@ func (s *Store) Apply(index uint64, cmd *storev1.Command) (*storev1.Result, erro
 	s.mu.Unlock()
 	// The node hears of the change before anyone waiting for this entry goes on, so a command's caller finds its
 	// effect already in place.
-	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Statuses || change.Equipment || change.Tasks || len(change.BoardEvents) > 0 || change.Reset) {
+	if watch != nil && (len(change.Updated) > 0 || len(change.Removed) > 0 || len(change.Users) > 0 || len(change.UsersRemoved) > 0 || change.ACL || change.Statuses || change.Equipment || change.Tasks || len(change.BoardEvents) > 0 || change.Keys || change.Reset) {
 		watch(change)
 	}
 	s.mu.Lock()
@@ -350,6 +352,16 @@ func apply(tx *sql.Tx, cmd *storev1.Command) (*storev1.Result, Change, error) {
 		return boardCleanup(tx, cmd)
 	case *storev1.Command_BoardImport:
 		return boardImport(tx, c.BoardImport)
+	case *storev1.Command_KeyIssue:
+		return keyIssue(tx, cmd, c.KeyIssue)
+	case *storev1.Command_KeyTouch:
+		return keyTouch(tx, cmd, c.KeyTouch)
+	case *storev1.Command_KeyNotice:
+		return keyNotice(tx, cmd, c.KeyNotice)
+	case *storev1.Command_KeyRevoke:
+		return keyRevoke(tx, c.KeyRevoke)
+	case *storev1.Command_KeyImport:
+		return keyImport(tx, c.KeyImport)
 	}
 	// A command this version does not know: the node must not skip it (ADR-0035).
 	return nil, Change{}, fmt.Errorf("unknown command %T; this node is older than the log", cmd.Command)
