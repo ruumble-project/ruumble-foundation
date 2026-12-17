@@ -259,6 +259,7 @@ func (s *Server) Majority(has bool) {
 	defer s.mu.Unlock()
 	s.minority = !has
 	s.liveChanged()
+	s.kickGate()
 	if has {
 		return
 	}

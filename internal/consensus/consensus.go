@@ -189,6 +189,23 @@ func (n *Node) Leader() uint32 {
 	return uint32(v)
 }
 
+// HandOver gives the lead to another voter if this node has it, before a planned stop (ADR-0039, step 3), so
+// commands do not wait for an election timeout. A node that does not lead does nothing.
+func (n *Node) HandOver(timeout time.Duration) error {
+	if !n.IsLeader() {
+		return nil
+	}
+	f := n.r.LeadershipTransfer()
+	done := make(chan error, 1)
+	go func() { done <- f.Error() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(timeout):
+		return errors.New("timed out")
+	}
+}
+
 // IsLeader says whether this node leads.
 func (n *Node) IsLeader() bool { return n.r.State() == raft.Leader }
 

@@ -315,3 +315,35 @@ func TestLeaveIsAnnounced(t *testing.T) {
 		t.Errorf("%d users left", n)
 	}
 }
+
+// A planned stop: the client port closes, connected clients get the notice and are then sent away (ADR-0039, step 3).
+func TestDrain(t *testing.T) {
+	s, addr := start(t)
+	a, _ := join(t, addr, "alice")
+	done := make(chan struct{})
+	go func() { s.Drain("maintenance, back elsewhere", 100*time.Millisecond); close(done) }()
+	var tm mumbleproto.TextMessage
+	proto.Unmarshal(a.until(wire.TypeTextMessage), &tm)
+	if tm.GetMessage() != "maintenance, back elsewhere" || tm.Actor != nil {
+		t.Errorf("notice %v", &tm)
+	}
+	<-done
+	a.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	for {
+		if _, _, err := wire.Read(a.conn); err != nil {
+			break
+		}
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		c, err := net.DialTimeout("tcp", addr, time.Second)
+		if err != nil {
+			break
+		}
+		c.Close()
+		if time.Now().After(deadline) {
+			t.Fatal("the client port is still open while draining")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}

@@ -305,3 +305,24 @@ func TestSeedFromASingleNodeStore(t *testing.T) {
 	c.start(follower)
 	c.waitChannels(58)
 }
+
+// Before a planned stop the leader hands over the lead, so another node leads at once; a follower does nothing.
+func TestHandOver(t *testing.T) {
+	c := newCluster(t, 3)
+	l := c.leader()
+	if err := c.nodes[(l+1)%3].n.HandOver(time.Second); err != nil {
+		t.Errorf("a follower: %v", err)
+	}
+	if err := c.nodes[l].n.HandOver(3 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if c.nodes[l].n.IsLeader() {
+		t.Error("still the leader after handing over")
+	}
+	if nl := c.leader(); nl == l {
+		t.Errorf("the lead stayed on node %d", l+1)
+	}
+	if _, err := c.nodes[l].n.Propose(context.Background(), createChannel("After")); err != nil {
+		t.Fatal(err)
+	}
+}

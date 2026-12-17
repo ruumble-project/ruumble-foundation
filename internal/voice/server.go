@@ -105,6 +105,10 @@ type Server struct {
 	seen    seen
 	// minority is set while the node sees no majority of the cluster: it takes no clients (ADR-0032).
 	minority bool
+	// draining is set once the node prepares to stop: it takes no new clients (ADR-0039, step 3).
+	draining bool
+	// gate is told when minority or draining changes, so ServeGated opens or closes the client port.
+	gate     chan struct{}
 	channels map[uint32]store.Channel
 	// tree is the channels with their ACLs and groups, for evaluating permissions (ADR-0036).
 	tree acl.Tree
@@ -151,6 +155,7 @@ func New(cfg Config) *Server {
 		peers:   map[netip.AddrPort]*user{},
 		// In a cluster the node takes clients once the mesh reports a majority.
 		minority: cfg.Mesh != nil,
+		gate:     make(chan struct{}, 1),
 	}
 	s.loadChannels()
 	s.loadStatuses()
@@ -160,22 +165,101 @@ func New(cfg Config) *Server {
 	return s
 }
 
-// Serve accepts clients on ln until ctx ends.
+// Serve accepts clients on ln until ctx ends, closing and opening the port at ln's address as ServeGated does.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	addr := ln.Addr().String()
+	return s.ServeGated(ctx, ln, func() (net.Listener, error) { return net.Listen("tcp", addr) })
+}
+
+// ServeGated accepts clients while the node serves: with a majority of the cluster and not draining. Otherwise the
+// port is closed, so a Mumble client's connect is refused and the client tries the next address of the SRV record at
+// once; a client rejected after TLS would wait 10 s and start over (ADR-0039, step 3). ln is the port opened at the
+// start; listen opens it again. It returns when ctx ends.
+func (s *Server) ServeGated(ctx context.Context, ln net.Listener, listen func() (net.Listener, error)) error {
 	go s.sweepTemporary(ctx)
-	go func() {
-		<-ctx.Done()
-		ln.Close()
-	}()
+	cur := ln
+	go s.accept(ctx, cur)
+	for {
+		want := s.serving()
+		switch {
+		case want && cur == nil:
+			l, err := listen()
+			if err != nil {
+				s.log.Warn("client port", "err", err)
+				select {
+				case <-ctx.Done():
+					return nil
+				case <-time.After(time.Second):
+				}
+				continue
+			}
+			cur = l
+			go s.accept(ctx, cur)
+			s.log.Info("client port open")
+		case !want && cur != nil:
+			cur.Close()
+			cur = nil
+			s.log.Info("client port closed: no new clients")
+		}
+		select {
+		case <-ctx.Done():
+			if cur != nil {
+				cur.Close()
+			}
+			return nil
+		case <-s.gate:
+		}
+	}
+}
+
+// accept takes connections on ln until it is closed.
+func (s *Server) accept(ctx context.Context, ln net.Listener) {
 	for {
 		c, err := ln.Accept()
 		if err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
-			return err
+			return
 		}
 		go s.handle(ctx, tls.Server(c, s.cfg.TLS))
+	}
+}
+
+// serving says whether the node takes new clients.
+func (s *Server) serving() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.minority && !s.draining
+}
+
+func (s *Server) kickGate() {
+	select {
+	case s.gate <- struct{}{}:
+	default:
+	}
+}
+
+// Drain prepares a planned stop (ADR-0039, step 3): the client port closes, everyone connected here gets notice as a
+// text message, and after a moment their connections close, so their clients reconnect to another node. Clients are
+// never cut off inside the TLS handshake, which would leave a Mumble client with an error and no reconnect.
+func (s *Server) Drain(notice string, wait time.Duration) {
+	s.mu.Lock()
+	s.draining = true
+	users := make([]*user, 0, len(s.users))
+	for _, u := range s.users {
+		users = append(users, u)
+	}
+	s.mu.Unlock()
+	s.kickGate()
+	if notice != "" {
+		for _, u := range users {
+			u.send(&mumbleproto.TextMessage{Session: []uint32{u.session}, Message: proto.String(notice)})
+		}
+	}
+	time.Sleep(wait)
+	for _, u := range users {
+		u.close()
+	}
+	if len(users) > 0 {
+		s.log.Info("draining: clients sent away", "clients", len(users))
 	}
 }
 

@@ -272,11 +272,37 @@ func TestNodeWithoutMajoritySendsClientsAway(t *testing.T) {
 	if !nodes[0].srv.Minority() {
 		t.Fatal("node 1 still thinks it has a majority")
 	}
-	c := dial(t, nodes[0].addr)
-	c.hello(1<<48|6<<32, "carol")
-	var r mumbleproto.Reject
-	proto.Unmarshal(c.until(wire.TypeReject), &r)
-	if r.GetReason() == "" {
-		t.Error("a node without majority took a client")
+	// Its client port is closed: a connect is refused, so a Mumble client tries the next SRV target at once
+	// (ADR-0039, step 3).
+	eventually(t, "the port closed", func() bool {
+		c, err := net.DialTimeout("tcp", nodes[0].addr, time.Second)
+		if err == nil {
+			c.Close()
+		}
+		return err != nil
+	})
+}
+
+// A node with its majority back opens its client port again.
+func TestPortOpensAgainWithTheMajority(t *testing.T) {
+	nodes := cluster(t, 3)
+	nodes[0].srv.Majority(false)
+	eventually(t, "the port closed", func() bool {
+		c, err := net.DialTimeout("tcp", nodes[0].addr, time.Second)
+		if err == nil {
+			c.Close()
+		}
+		return err != nil
+	})
+	nodes[0].srv.Majority(true)
+	eventually(t, "the port open", func() bool {
+		c, err := net.DialTimeout("tcp", nodes[0].addr, time.Second)
+		if err == nil {
+			c.Close()
+		}
+		return err == nil
+	})
+	if _, session := join(t, nodes[0].addr, "alice"); session == 0 {
+		t.Error("no session after the port opened again")
 	}
 }

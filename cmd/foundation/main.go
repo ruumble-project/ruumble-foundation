@@ -109,6 +109,7 @@ func serve() error {
 	importPath := flag.String("import-murmur", "", "Murmur 1.5 database to take over into a fresh cluster, once")
 	seedPath := flag.String("seed", "", "store file (store.db of a node that ran on its own, checkpointed) to take over into a fresh cluster, once (ADR-0039)")
 	debugLog := flag.Bool("debug", false, "log more")
+	drainNotice := flag.String("drain-notice", "This server restarts for maintenance; your client reconnects to another one in a few seconds.", "text message the clients of this node get when it stops on purpose; empty: none")
 	flag.Parse()
 
 	level := slog.LevelInfo
@@ -121,8 +122,24 @@ func serve() error {
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// SIGTERM or Ctrl-C starts a planned stop: drain first (ADR-0039, step 3), then everything ends with ctx. An error
+	// elsewhere calls stop and ends at once.
+	signals, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
+	var drain func()
+	go func() {
+		select {
+		case <-signals.Done():
+			log.Info("stopping")
+			if drain != nil {
+				drain()
+			}
+			stop()
+		case <-ctx.Done():
+		}
+	}()
 
 	admins, err := readAdmins(*adminsPath)
 	if err != nil {
@@ -308,8 +325,21 @@ func serve() error {
 			stop()
 		}
 	}()
+	drain = func() {
+		// Peers learn first, then Raft hands over the lead if this node has it, so commands do not wait for an
+		// election; then the clients get notice and are sent away, to reconnect elsewhere.
+		if m != nil {
+			m.SetStatus(nodev1.NodeState_NODE_STATE_DRAINING)
+		}
+		if raftNode != nil {
+			if err := raftNode.HandOver(3 * time.Second); err != nil {
+				log.Warn("raft lead not handed over", "err", err)
+			}
+		}
+		srv.Drain(*drainNotice, 500*time.Millisecond)
+	}
 	log.Info("node listening", "addr", ln.Addr().String(), "node", cfg.Node)
-	if err := srv.Serve(ctx, ln); err != nil {
+	if err := srv.ServeGated(ctx, ln, func() (net.Listener, error) { return net.Listen("tcp", *listen) }); err != nil {
 		return err
 	}
 	log.Info("node stopped")
