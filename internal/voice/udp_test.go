@@ -111,6 +111,10 @@ func TestUDPPingEchoAndVoice(t *testing.T) {
 
 	// Bob tunnels voice: he is in TCP mode, so voice to him goes through the tunnel again.
 	b.sendRaw(wire.TypeUDPTunnel, audio(3, targetNormal))
+	// Alice hears frame 3 only once the node took bob's tunnelled packet, so her next frame cannot overtake it.
+	if a.readUDP(2*time.Second) == nil {
+		t.Fatal("alice did not hear bob's tunnelled frame")
+	}
 	a.sendUDP(audio(4, targetNormal))
 	if got := readAudio(t, b.client); got.FrameNumber != 4 {
 		t.Errorf("after tunnelling %v", got)

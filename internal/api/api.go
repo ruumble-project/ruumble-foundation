@@ -38,6 +38,8 @@ type Config struct {
 	Board BoardState
 	// Blobs are the node's files; nil: BlobService is not served.
 	Blobs *blob.Store
+	// FetchBlob takes a file the node lacks from a peer (ADR-0039, step 2); nil on a node alone.
+	FetchBlob func(ctx context.Context, hash string) error
 	// MaxBlob is the largest file the building takes; 10 MB when nil.
 	MaxBlob func() uint64
 	// Now is the clock reads compare expiry times with; time.Now when nil.

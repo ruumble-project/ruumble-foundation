@@ -70,3 +70,46 @@ func TestBlobService(t *testing.T) {
 		t.Errorf("unknown file: %v", none.Err())
 	}
 }
+
+// A file the node lacks is taken from a peer first (ADR-0039, step 2), then served.
+func TestGetBlobFetchesFromAPeer(t *testing.T) {
+	st, err := blob.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := []byte("posted on the other node")
+	sum := sha256.Sum256(data)
+	want := hex.EncodeToString(sum[:])
+	asked := 0
+	fetch := func(_ context.Context, h string) error {
+		asked++
+		if h != want {
+			return blob.ErrShort
+		}
+		_, err := st.Put(bytes.NewReader(data), uint64(len(data)), 1<<20)
+		return err
+	}
+	hc := dial(t, Config{Live: &fakeLive{snap: &foundationv1.Snapshot{}}, Blobs: st, FetchBlob: fetch})
+	c := foundationv1connect.NewBlobServiceClient(hc, "http://foundation")
+	stream, err := c.GetBlob(context.Background(), connect.NewRequest(&foundationv1.GetBlobRequest{Hash: want}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []byte
+	for stream.Receive() {
+		got = append(got, stream.Msg().GetChunk()...)
+	}
+	if stream.Err() != nil || !bytes.Equal(got, data) || asked != 1 {
+		t.Fatalf("got %q, asked %d, %v", got, asked, stream.Err())
+	}
+	other := sha256.Sum256([]byte("nobody has it"))
+	stream, err = c.GetBlob(context.Background(), connect.NewRequest(&foundationv1.GetBlobRequest{Hash: hex.EncodeToString(other[:])}))
+	if err == nil {
+		for stream.Receive() {
+		}
+		err = stream.Err()
+	}
+	if codeOf(err) != connect.CodeNotFound {
+		t.Errorf("a file no peer has: %v", err)
+	}
+}

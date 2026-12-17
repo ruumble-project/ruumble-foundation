@@ -18,7 +18,22 @@ enum StreamKind {
   STREAM_KIND_RAFT = 2;
   // A command sent to the leader (ADR-0035): one CommandRequest, then one CommandResponse, then the stream ends.
   STREAM_KIND_COMMAND = 3;
-  // Blob transfer gets its kind when it is specified.
+  // One file asked of a peer (site office ADR-0039, step 2): one BlobRequest, then one BlobResponse, then, when the
+  // peer holds the file, exactly its size in raw bytes; then the stream ends.
+  STREAM_KIND_BLOB = 4;
+}
+
+// A file by its SHA-256, asked of a peer that may hold it (ADR-0029, Files). Arbiters hold none and are not asked.
+message BlobRequest {
+  // SHA-256 of the file, 64 lower-case hex digits.
+  string sha256 = 1;
+}
+
+message BlobResponse {
+  // False when the peer does not hold the file; no bytes follow then.
+  bool found = 1;
+  // The file's size in bytes; that many raw bytes follow the message.
+  uint64 size = 2;
 }
 
 // A command a follower hands to the leader to append to the Raft log (ADR-0035).

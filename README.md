@@ -84,7 +84,9 @@ and `TaskBoardService` (the task board: the rules in `internal/taskboard`, check
 `spec/rules/taskboard.json`; every change sends a `TaskEvent` on the Watch; the leader clears done requests); `BoardService`, `BlobService` and
 `MaintenanceService` (the board with its files and the building settings); and `PairingService` (the keys of paired
 browsers by the SHA-256 of their tokens, carried in the snapshot; revoking someone else's key needs Write on the
-root; a one-time import of the service's `tokens.json`).
+root; a one-time import of the service's `tokens.json`). In a cluster, every node with clients keeps every file posts
+refer to: it fetches what it lacks from a peer over the interconnect (`STREAM_KIND_BLOB`), after every board change,
+every 10 minutes and when the service asks for a file it does not hold yet; arbiters hold no files.
 
 ## Taking over a Murmur server
 

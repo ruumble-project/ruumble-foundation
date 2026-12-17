@@ -87,6 +87,12 @@ func (b *blobs) GetBlob(ctx context.Context, req *connect.Request[foundationv1.G
 		return err
 	}
 	f, size, err := st.Open(req.Msg.GetHash())
+	if errors.Is(err, fs.ErrNotExist) && b.s.cfg.FetchBlob != nil {
+		// Not here yet (posted on another node a moment ago, or missed): take it from a peer, then serve it.
+		if b.s.cfg.FetchBlob(ctx, req.Msg.GetHash()) == nil {
+			f, size, err = st.Open(req.Msg.GetHash())
+		}
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return connect.NewError(connect.CodeNotFound, errors.New("no such file on this node"))
 	}

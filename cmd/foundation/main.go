@@ -44,9 +44,11 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	nodev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/node/v1"
 	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/api"
 	"github.com/ruumble-project/ruumble-foundation/internal/blob"
+	"github.com/ruumble-project/ruumble-foundation/internal/blobpeer"
 	"github.com/ruumble-project/ruumble-foundation/internal/certs"
 	"github.com/ruumble-project/ruumble-foundation/internal/consensus"
 	"github.com/ruumble-project/ruumble-foundation/internal/mesh"
@@ -190,7 +192,29 @@ func serve() error {
 		cfg.State = &consensus.Local{Store: st}
 	}
 	srv := voice.New(cfg)
-	st.Watch(srv.StoreChanged)
+	// Board files: a node with clients keeps every file posts refer to, fetching what it lacks from its peers
+	// (ADR-0039, step 2). The stream handler is registered before the mesh runs.
+	var blobs *blob.Store
+	var peerFiles *blobpeer.Peer
+	filesChanged := make(chan struct{}, 1)
+	if *apiSocket != "" && !arbiter {
+		if blobs, err = blob.Open(filepath.Join(*dataDir, "blobs")); err != nil {
+			return err
+		}
+		if m != nil {
+			peerFiles = blobpeer.New(m, blobs, log)
+			m.Handle(nodev1.StreamKind_STREAM_KIND_BLOB, peerFiles.Serve)
+		}
+	}
+	st.Watch(func(ch store.Change) {
+		srv.StoreChanged(ch)
+		if len(ch.BoardEvents) > 0 || ch.Reset {
+			select {
+			case filesChanged <- struct{}{}:
+			default:
+			}
+		}
+	})
 	go housekeeping(ctx, cfg.State, func() bool { return raftNode == nil || raftNode.IsLeader() }, log)
 	if *importPath != "" {
 		go importMurmur(ctx, *importPath, cfg.State, log)
@@ -240,12 +264,11 @@ func serve() error {
 		return nil
 	}
 	if *apiSocket != "" {
-		blobs, err := blob.Open(filepath.Join(*dataDir, "blobs"))
-		if err != nil {
-			return err
-		}
 		// Every node keeps only the files posts refer to; a file nobody pinned goes after an hour (ADR-0038).
 		go sweepBlobs(ctx, blobs, st, log)
+		if peerFiles != nil {
+			go peerFiles.Keep(ctx, st.BlobRefs, filesChanged, 10*time.Minute)
+		}
 		acfg := api.Config{Live: srv, State: cfg.State.(api.State), Sessions: srv, Blobs: blobs, Board: st,
 			MaxBlob: func() uint64 {
 				if s, err := st.Settings(); err == nil {
@@ -255,6 +278,9 @@ func serve() error {
 			}, Applied: st.Applied, Version: build(), Log: log}
 		if raftNode != nil {
 			acfg.Term = raftNode.Term
+		}
+		if peerFiles != nil {
+			acfg.FetchBlob = peerFiles.Fetch
 		}
 		a := api.New(acfg)
 		go func() {

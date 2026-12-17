@@ -36,7 +36,10 @@ const (
 	// One Raft connection (ADR-0035): hashicorp/raft's own messages follow the header, not framed by this package.
 	StreamKind_STREAM_KIND_RAFT StreamKind = 2
 	// A command sent to the leader (ADR-0035): one CommandRequest, then one CommandResponse, then the stream ends.
-	StreamKind_STREAM_KIND_COMMAND StreamKind = 3 // Blob transfer gets its kind when it is specified.
+	StreamKind_STREAM_KIND_COMMAND StreamKind = 3
+	// One file asked of a peer (site office ADR-0039, step 2): one BlobRequest, then one BlobResponse, then, when the
+	// peer holds the file, exactly its size in raw bytes; then the stream ends.
+	StreamKind_STREAM_KIND_BLOB StreamKind = 4
 )
 
 // Enum value maps for StreamKind.
@@ -46,12 +49,14 @@ var (
 		1: "STREAM_KIND_CONTROL",
 		2: "STREAM_KIND_RAFT",
 		3: "STREAM_KIND_COMMAND",
+		4: "STREAM_KIND_BLOB",
 	}
 	StreamKind_value = map[string]int32{
 		"STREAM_KIND_UNSPECIFIED": 0,
 		"STREAM_KIND_CONTROL":     1,
 		"STREAM_KIND_RAFT":        2,
 		"STREAM_KIND_COMMAND":     3,
+		"STREAM_KIND_BLOB":        4,
 	}
 )
 
@@ -137,6 +142,106 @@ func (CommandError) EnumDescriptor() ([]byte, []int) {
 	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{1}
 }
 
+// A file by its SHA-256, asked of a peer that may hold it (ADR-0029, Files). Arbiters hold none and are not asked.
+type BlobRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SHA-256 of the file, 64 lower-case hex digits.
+	Sha256        string `protobuf:"bytes,1,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BlobRequest) Reset() {
+	*x = BlobRequest{}
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BlobRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BlobRequest) ProtoMessage() {}
+
+func (x *BlobRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BlobRequest.ProtoReflect.Descriptor instead.
+func (*BlobRequest) Descriptor() ([]byte, []int) {
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *BlobRequest) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+type BlobResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False when the peer does not hold the file; no bytes follow then.
+	Found bool `protobuf:"varint,1,opt,name=found,proto3" json:"found,omitempty"`
+	// The file's size in bytes; that many raw bytes follow the message.
+	Size          uint64 `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BlobResponse) Reset() {
+	*x = BlobResponse{}
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BlobResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BlobResponse) ProtoMessage() {}
+
+func (x *BlobResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BlobResponse.ProtoReflect.Descriptor instead.
+func (*BlobResponse) Descriptor() ([]byte, []int) {
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *BlobResponse) GetFound() bool {
+	if x != nil {
+		return x.Found
+	}
+	return false
+}
+
+func (x *BlobResponse) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
 // A command a follower hands to the leader to append to the Raft log (ADR-0035).
 type CommandRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -149,7 +254,7 @@ type CommandRequest struct {
 
 func (x *CommandRequest) Reset() {
 	*x = CommandRequest{}
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[0]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -161,7 +266,7 @@ func (x *CommandRequest) String() string {
 func (*CommandRequest) ProtoMessage() {}
 
 func (x *CommandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[0]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -174,7 +279,7 @@ func (x *CommandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandRequest.ProtoReflect.Descriptor instead.
 func (*CommandRequest) Descriptor() ([]byte, []int) {
-	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{0}
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CommandRequest) GetCommand() []byte {
@@ -200,7 +305,7 @@ type CommandResponse struct {
 
 func (x *CommandResponse) Reset() {
 	*x = CommandResponse{}
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[1]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -212,7 +317,7 @@ func (x *CommandResponse) String() string {
 func (*CommandResponse) ProtoMessage() {}
 
 func (x *CommandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[1]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -225,7 +330,7 @@ func (x *CommandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResponse.ProtoReflect.Descriptor instead.
 func (*CommandResponse) Descriptor() ([]byte, []int) {
-	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{1}
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CommandResponse) GetIndex() uint64 {
@@ -266,7 +371,7 @@ type StreamHeader struct {
 
 func (x *StreamHeader) Reset() {
 	*x = StreamHeader{}
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[2]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -278,7 +383,7 @@ func (x *StreamHeader) String() string {
 func (*StreamHeader) ProtoMessage() {}
 
 func (x *StreamHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[2]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -291,7 +396,7 @@ func (x *StreamHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamHeader.ProtoReflect.Descriptor instead.
 func (*StreamHeader) Descriptor() ([]byte, []int) {
-	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{2}
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *StreamHeader) GetKind() StreamKind {
@@ -324,7 +429,7 @@ type Hello struct {
 
 func (x *Hello) Reset() {
 	*x = Hello{}
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[3]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -336,7 +441,7 @@ func (x *Hello) String() string {
 func (*Hello) ProtoMessage() {}
 
 func (x *Hello) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[3]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -349,7 +454,7 @@ func (x *Hello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hello.ProtoReflect.Descriptor instead.
 func (*Hello) Descriptor() ([]byte, []int) {
-	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{3}
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Hello) GetCluster() string {
@@ -413,7 +518,7 @@ type ControlFrame struct {
 
 func (x *ControlFrame) Reset() {
 	*x = ControlFrame{}
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[4]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -425,7 +530,7 @@ func (x *ControlFrame) String() string {
 func (*ControlFrame) ProtoMessage() {}
 
 func (x *ControlFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[4]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -438,7 +543,7 @@ func (x *ControlFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlFrame.ProtoReflect.Descriptor instead.
 func (*ControlFrame) Descriptor() ([]byte, []int) {
-	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{4}
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ControlFrame) GetFrame() isControlFrame_Frame {
@@ -572,7 +677,7 @@ type Datagram struct {
 
 func (x *Datagram) Reset() {
 	*x = Datagram{}
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[5]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -584,7 +689,7 @@ func (x *Datagram) String() string {
 func (*Datagram) ProtoMessage() {}
 
 func (x *Datagram) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[5]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -597,7 +702,7 @@ func (x *Datagram) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Datagram.ProtoReflect.Descriptor instead.
 func (*Datagram) Descriptor() ([]byte, []int) {
-	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{5}
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Datagram) GetDatagram() isDatagram_Datagram {
@@ -668,7 +773,7 @@ type Ping struct {
 
 func (x *Ping) Reset() {
 	*x = Ping{}
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[6]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -680,7 +785,7 @@ func (x *Ping) String() string {
 func (*Ping) ProtoMessage() {}
 
 func (x *Ping) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[6]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -693,7 +798,7 @@ func (x *Ping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ping.ProtoReflect.Descriptor instead.
 func (*Ping) Descriptor() ([]byte, []int) {
-	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{6}
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Ping) GetId() uint64 {
@@ -721,7 +826,7 @@ type Pong struct {
 
 func (x *Pong) Reset() {
 	*x = Pong{}
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[7]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -733,7 +838,7 @@ func (x *Pong) String() string {
 func (*Pong) ProtoMessage() {}
 
 func (x *Pong) ProtoReflect() protoreflect.Message {
-	mi := &file_ruumble_node_v1_node_proto_msgTypes[7]
+	mi := &file_ruumble_node_v1_node_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -746,7 +851,7 @@ func (x *Pong) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pong.ProtoReflect.Descriptor instead.
 func (*Pong) Descriptor() ([]byte, []int) {
-	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{7}
+	return file_ruumble_node_v1_node_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Pong) GetId() uint64 {
@@ -767,7 +872,12 @@ var File_ruumble_node_v1_node_proto protoreflect.FileDescriptor
 
 const file_ruumble_node_v1_node_proto_rawDesc = "" +
 	"\n" +
-	"\x1aruumble/node/v1/node.proto\x12\x0fruumble.node.v1\x1a\x1aruumble/node/v1/live.proto\x1a\x1bruumble/node/v1/voice.proto\"*\n" +
+	"\x1aruumble/node/v1/node.proto\x12\x0fruumble.node.v1\x1a\x1aruumble/node/v1/live.proto\x1a\x1bruumble/node/v1/voice.proto\"%\n" +
+	"\vBlobRequest\x12\x16\n" +
+	"\x06sha256\x18\x01 \x01(\tR\x06sha256\"8\n" +
+	"\fBlobResponse\x12\x14\n" +
+	"\x05found\x18\x01 \x01(\bR\x05found\x12\x12\n" +
+	"\x04size\x18\x02 \x01(\x04R\x04size\"*\n" +
 	"\x0eCommandRequest\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\fR\acommand\"\x88\x01\n" +
 	"\x0fCommandResponse\x12\x14\n" +
@@ -805,13 +915,14 @@ const file_ruumble_node_v1_node_proto_rawDesc = "" +
 	"\x04sent\x18\x02 \x01(\x06R\x04sent\"*\n" +
 	"\x04Pong\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x12\n" +
-	"\x04sent\x18\x02 \x01(\x06R\x04sent*q\n" +
+	"\x04sent\x18\x02 \x01(\x06R\x04sent*\x87\x01\n" +
 	"\n" +
 	"StreamKind\x12\x1b\n" +
 	"\x17STREAM_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13STREAM_KIND_CONTROL\x10\x01\x12\x14\n" +
 	"\x10STREAM_KIND_RAFT\x10\x02\x12\x17\n" +
-	"\x13STREAM_KIND_COMMAND\x10\x03*\x85\x01\n" +
+	"\x13STREAM_KIND_COMMAND\x10\x03\x12\x14\n" +
+	"\x10STREAM_KIND_BLOB\x10\x04*\x85\x01\n" +
 	"\fCommandError\x12\x1d\n" +
 	"\x19COMMAND_ERROR_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18COMMAND_ERROR_NOT_LEADER\x10\x01\x12\x1d\n" +
@@ -832,39 +943,41 @@ func file_ruumble_node_v1_node_proto_rawDescGZIP() []byte {
 }
 
 var file_ruumble_node_v1_node_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_ruumble_node_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_ruumble_node_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_ruumble_node_v1_node_proto_goTypes = []any{
 	(StreamKind)(0),         // 0: ruumble.node.v1.StreamKind
 	(CommandError)(0),       // 1: ruumble.node.v1.CommandError
-	(*CommandRequest)(nil),  // 2: ruumble.node.v1.CommandRequest
-	(*CommandResponse)(nil), // 3: ruumble.node.v1.CommandResponse
-	(*StreamHeader)(nil),    // 4: ruumble.node.v1.StreamHeader
-	(*Hello)(nil),           // 5: ruumble.node.v1.Hello
-	(*ControlFrame)(nil),    // 6: ruumble.node.v1.ControlFrame
-	(*Datagram)(nil),        // 7: ruumble.node.v1.Datagram
-	(*Ping)(nil),            // 8: ruumble.node.v1.Ping
-	(*Pong)(nil),            // 9: ruumble.node.v1.Pong
-	(*Sync)(nil),            // 10: ruumble.node.v1.Sync
-	(*Session)(nil),         // 11: ruumble.node.v1.Session
-	(*SessionGone)(nil),     // 12: ruumble.node.v1.SessionGone
-	(*NodeStatus)(nil),      // 13: ruumble.node.v1.NodeStatus
-	(*UserCommand)(nil),     // 14: ruumble.node.v1.UserCommand
-	(*Deliver)(nil),         // 15: ruumble.node.v1.Deliver
-	(*Voice)(nil),           // 16: ruumble.node.v1.Voice
+	(*BlobRequest)(nil),     // 2: ruumble.node.v1.BlobRequest
+	(*BlobResponse)(nil),    // 3: ruumble.node.v1.BlobResponse
+	(*CommandRequest)(nil),  // 4: ruumble.node.v1.CommandRequest
+	(*CommandResponse)(nil), // 5: ruumble.node.v1.CommandResponse
+	(*StreamHeader)(nil),    // 6: ruumble.node.v1.StreamHeader
+	(*Hello)(nil),           // 7: ruumble.node.v1.Hello
+	(*ControlFrame)(nil),    // 8: ruumble.node.v1.ControlFrame
+	(*Datagram)(nil),        // 9: ruumble.node.v1.Datagram
+	(*Ping)(nil),            // 10: ruumble.node.v1.Ping
+	(*Pong)(nil),            // 11: ruumble.node.v1.Pong
+	(*Sync)(nil),            // 12: ruumble.node.v1.Sync
+	(*Session)(nil),         // 13: ruumble.node.v1.Session
+	(*SessionGone)(nil),     // 14: ruumble.node.v1.SessionGone
+	(*NodeStatus)(nil),      // 15: ruumble.node.v1.NodeStatus
+	(*UserCommand)(nil),     // 16: ruumble.node.v1.UserCommand
+	(*Deliver)(nil),         // 17: ruumble.node.v1.Deliver
+	(*Voice)(nil),           // 18: ruumble.node.v1.Voice
 }
 var file_ruumble_node_v1_node_proto_depIdxs = []int32{
 	1,  // 0: ruumble.node.v1.CommandResponse.error:type_name -> ruumble.node.v1.CommandError
 	0,  // 1: ruumble.node.v1.StreamHeader.kind:type_name -> ruumble.node.v1.StreamKind
-	5,  // 2: ruumble.node.v1.ControlFrame.hello:type_name -> ruumble.node.v1.Hello
-	10, // 3: ruumble.node.v1.ControlFrame.sync:type_name -> ruumble.node.v1.Sync
-	11, // 4: ruumble.node.v1.ControlFrame.session:type_name -> ruumble.node.v1.Session
-	12, // 5: ruumble.node.v1.ControlFrame.session_gone:type_name -> ruumble.node.v1.SessionGone
-	13, // 6: ruumble.node.v1.ControlFrame.node_status:type_name -> ruumble.node.v1.NodeStatus
-	14, // 7: ruumble.node.v1.ControlFrame.user_command:type_name -> ruumble.node.v1.UserCommand
-	15, // 8: ruumble.node.v1.ControlFrame.deliver:type_name -> ruumble.node.v1.Deliver
-	16, // 9: ruumble.node.v1.Datagram.voice:type_name -> ruumble.node.v1.Voice
-	8,  // 10: ruumble.node.v1.Datagram.ping:type_name -> ruumble.node.v1.Ping
-	9,  // 11: ruumble.node.v1.Datagram.pong:type_name -> ruumble.node.v1.Pong
+	7,  // 2: ruumble.node.v1.ControlFrame.hello:type_name -> ruumble.node.v1.Hello
+	12, // 3: ruumble.node.v1.ControlFrame.sync:type_name -> ruumble.node.v1.Sync
+	13, // 4: ruumble.node.v1.ControlFrame.session:type_name -> ruumble.node.v1.Session
+	14, // 5: ruumble.node.v1.ControlFrame.session_gone:type_name -> ruumble.node.v1.SessionGone
+	15, // 6: ruumble.node.v1.ControlFrame.node_status:type_name -> ruumble.node.v1.NodeStatus
+	16, // 7: ruumble.node.v1.ControlFrame.user_command:type_name -> ruumble.node.v1.UserCommand
+	17, // 8: ruumble.node.v1.ControlFrame.deliver:type_name -> ruumble.node.v1.Deliver
+	18, // 9: ruumble.node.v1.Datagram.voice:type_name -> ruumble.node.v1.Voice
+	10, // 10: ruumble.node.v1.Datagram.ping:type_name -> ruumble.node.v1.Ping
+	11, // 11: ruumble.node.v1.Datagram.pong:type_name -> ruumble.node.v1.Pong
 	12, // [12:12] is the sub-list for method output_type
 	12, // [12:12] is the sub-list for method input_type
 	12, // [12:12] is the sub-list for extension type_name
@@ -879,7 +992,7 @@ func file_ruumble_node_v1_node_proto_init() {
 	}
 	file_ruumble_node_v1_live_proto_init()
 	file_ruumble_node_v1_voice_proto_init()
-	file_ruumble_node_v1_node_proto_msgTypes[4].OneofWrappers = []any{
+	file_ruumble_node_v1_node_proto_msgTypes[6].OneofWrappers = []any{
 		(*ControlFrame_Hello)(nil),
 		(*ControlFrame_Sync)(nil),
 		(*ControlFrame_Session)(nil),
@@ -888,7 +1001,7 @@ func file_ruumble_node_v1_node_proto_init() {
 		(*ControlFrame_UserCommand)(nil),
 		(*ControlFrame_Deliver)(nil),
 	}
-	file_ruumble_node_v1_node_proto_msgTypes[5].OneofWrappers = []any{
+	file_ruumble_node_v1_node_proto_msgTypes[7].OneofWrappers = []any{
 		(*Datagram_Voice)(nil),
 		(*Datagram_Ping)(nil),
 		(*Datagram_Pong)(nil),
@@ -899,7 +1012,7 @@ func file_ruumble_node_v1_node_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_node_v1_node_proto_rawDesc), len(file_ruumble_node_v1_node_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
