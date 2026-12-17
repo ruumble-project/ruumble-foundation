@@ -200,24 +200,35 @@ func (p *Peer) Missing(ctx context.Context, refs map[string]bool) (fetched, fail
 	return
 }
 
-// Keep fetches what the node lacks whenever kick is signalled and every interval, until ctx ends. refs lists the
-// files posts refer to.
+// RetryAfter is how soon Keep tries again while files are missing (no peer in reach yet at the start, say).
+var RetryAfter = 30 * time.Second
+
+// Keep fetches what the node lacks whenever kick is signalled and every interval, until ctx ends; while files are
+// missing it tries again after RetryAfter. refs lists the files posts refer to.
 func (p *Peer) Keep(ctx context.Context, refs func() (map[string]bool, error), kick <-chan struct{}, interval time.Duration) {
-	t := time.NewTicker(interval)
-	defer t.Stop()
 	for {
+		wait := interval
 		r, err := refs()
 		if err != nil {
 			p.log.Warn("files", "err", err)
-		} else if fetched, failed := p.Missing(ctx, r); fetched > 0 || failed != p.lastMissing {
-			p.log.Info("files from peers", "fetched", fetched, "missing", failed)
-			p.lastMissing = failed
+		} else {
+			fetched, failed := p.Missing(ctx, r)
+			if fetched > 0 || failed != p.lastMissing {
+				p.log.Info("files from peers", "fetched", fetched, "missing", failed)
+				p.lastMissing = failed
+			}
+			if failed > 0 {
+				wait = min(wait, RetryAfter)
+			}
 		}
+		t := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
+			t.Stop()
 			return
 		case <-kick:
 		case <-t.C:
 		}
+		t.Stop()
 	}
 }

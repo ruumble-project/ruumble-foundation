@@ -188,3 +188,25 @@ func TestWrongBytesAreRefused(t *testing.T) {
 		t.Error("the asked hash is held after wrong bytes")
 	}
 }
+
+// Files missing at the start (no peer in reach yet) are fetched on the next try, without waiting for the interval.
+func TestKeepTriesAgainWhileFilesAreMissing(t *testing.T) {
+	nodes := cluster(t)
+	RetryAfter = 100 * time.Millisecond
+	defer func() { RetryAfter = 30 * time.Second }()
+	missing := sha256.Sum256([]byte("later"))
+	h := hex.EncodeToString(missing[:])
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go nodes[1].peer.Keep(ctx, func() (map[string]bool, error) { return map[string]bool{h: true}, nil }, nil, time.Hour)
+	time.Sleep(200 * time.Millisecond)
+	// the file turns up on node 1 only now; node 2 takes it without a kick
+	put(t, nodes[0].blobs, []byte("later"))
+	deadline := time.Now().Add(5 * time.Second)
+	for !nodes[1].blobs.Has(h) {
+		if time.Now().After(deadline) {
+			t.Fatal("node 2 did not try again")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
