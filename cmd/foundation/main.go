@@ -249,15 +249,22 @@ func serve() error {
 		}
 	})
 	go housekeeping(ctx, cfg.State, func() bool { return raftNode == nil || raftNode.IsLeader() }, log)
-	if *importPath != "" {
-		go importMurmur(ctx, *importPath, cfg.State, log)
-	}
+	// Imports from Murmur run one after the other: avatars belong to registered users, so they follow the users.
+	var textures []*storev1.UserTexture
 	if *texturesPath != "" {
-		textures, err := murmur.ReadTextures(*texturesPath)
-		if err != nil {
+		if textures, err = murmur.ReadTextures(*texturesPath); err != nil {
 			return err
 		}
-		go importTextures(ctx, textures, cfg.State, log)
+	}
+	if *importPath != "" || textures != nil {
+		go func() {
+			if *importPath != "" {
+				importMurmur(ctx, *importPath, cfg.State, log)
+			}
+			if textures != nil {
+				importTextures(ctx, textures, cfg.State, log)
+			}
+		}()
 	}
 	if *seedPath != "" {
 		if raftNode == nil {

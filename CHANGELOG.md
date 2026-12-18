@@ -8,6 +8,8 @@ Notable changes to Ruumble Foundation, the clustered voice server under Ruumble.
 
 - **A kept certificate:** a node with `-data` but without `-cert` and `-key` makes a self-signed certificate once and
   keeps it in `<data>/tls/`, so Mumble clients accept it once instead of after every restart.
+- **Imports from Murmur in order:** `-import-murmur` and `-import-textures` given together run one after the other,
+  so the avatars find the users they belong to; before, the avatars could be skipped.
 
 ## [0.1.0] - 2026-12-18
 
