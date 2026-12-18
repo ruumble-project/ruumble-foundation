@@ -118,7 +118,8 @@ func serve() error {
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 
-	cert, err := certs.Load(*certFile, *keyFile)
+	// The certificate Mumble clients see; a renewed one (Let's Encrypt) is taken without a restart (ADR-0039).
+	clientCert, err := certs.NewReloader(*certFile, *keyFile, log)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
 	}
@@ -128,6 +129,7 @@ func serve() error {
 	defer stopSignals()
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
+	go clientCert.Watch(ctx, time.Minute)
 	var drain func()
 	go func() {
 		select {
@@ -158,7 +160,7 @@ func serve() error {
 	}
 	cfg := voice.Config{
 		// Mumble clients present their certificate when asked; its hash identifies them.
-		TLS:            &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, ClientAuth: tls.RequestClientCert},
+		TLS:            &tls.Config{GetCertificate: clientCert.GetCertificate, MinVersion: tls.VersionTLS12, ClientAuth: tls.RequestClientCert},
 		Welcome:        *welcome,
 		Name:           *name,
 		DefaultChannel: uint32(*defaultChannel),
