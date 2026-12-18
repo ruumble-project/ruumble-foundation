@@ -4,6 +4,11 @@ Notable changes to Ruumble Foundation, the clustered voice server under Ruumble.
 [Semantic Versioning](https://semver.org/); a release is a tag `v<version>` on `main`, published by
 `.github/workflows/release.yml` (image `ghcr.io/ruumble-project/ruumble-foundation`).
 
+## [0.1.1] - 2026-12-18
+
+- **A kept certificate:** a node with `-data` but without `-cert` and `-key` makes a self-signed certificate once and
+  keeps it in `<data>/tls/`, so Mumble clients accept it once instead of after every restart.
+
 ## [0.1.0] - 2026-12-18
 
 The first release. It runs the production building of the TSO BSS since 2026-12-13, as a cluster of three nodes since

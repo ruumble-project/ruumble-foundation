@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"math/big"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -63,4 +64,22 @@ func Write(cert tls.Certificate, certFile, keyFile string) error {
 		return err
 	}
 	return os.WriteFile(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Certificate[0]}), 0o644)
+}
+
+// Kept returns a self-signed certificate and key kept in dir (cert.pem, key.pem), making them on the first call: a
+// node without a certificate of its own presents the same one after every restart, so Mumble clients accept it once.
+// Valid for 20 years.
+func Kept(dir string) (certFile, keyFile string, err error) {
+	certFile, keyFile = filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem")
+	if _, err := os.Stat(certFile); err == nil {
+		return certFile, keyFile, nil
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", "", err
+	}
+	c, err := SelfSignedFor("Ruumble Foundation", 20*365*24*time.Hour)
+	if err != nil {
+		return "", "", err
+	}
+	return certFile, keyFile, Write(c, certFile, keyFile)
 }

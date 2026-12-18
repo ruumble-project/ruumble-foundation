@@ -90,3 +90,24 @@ func TestReloader(t *testing.T) {
 		t.Error("lost the certificate when the files went")
 	}
 }
+
+// A node without a certificate of its own keeps the self-signed one it made, so clients see the same one after a restart.
+func TestKept(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "tls")
+	c1, k1, err := Kept(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := tls.LoadX509KeyPair(c1, k1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, k2, _ := Kept(dir)
+	b, _ := tls.LoadX509KeyPair(c2, k2)
+	if string(a.Certificate[0]) != string(b.Certificate[0]) {
+		t.Error("a second call made another certificate")
+	}
+	if a.Leaf != nil && a.Leaf.NotAfter.Before(time.Now().Add(19*365*24*time.Hour)) {
+		t.Errorf("valid only until %v", a.Leaf.NotAfter)
+	}
+}

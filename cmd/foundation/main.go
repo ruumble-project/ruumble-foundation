@@ -124,7 +124,14 @@ func serve() error {
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 
-	// The certificate Mumble clients see; a renewed one (Let's Encrypt) is taken without a restart (ADR-0039).
+	// The certificate Mumble clients see; a renewed one (Let's Encrypt) is taken without a restart (ADR-0039). Without
+	// -cert and -key, a node with -data makes a self-signed one once and keeps it there, so clients accept it once.
+	var err error
+	if *certFile == "" && *keyFile == "" && *dataDir != "" {
+		if *certFile, *keyFile, err = certs.Kept(filepath.Join(*dataDir, "tls")); err != nil {
+			return fmt.Errorf("certificate: %w", err)
+		}
+	}
 	clientCert, err := certs.NewReloader(*certFile, *keyFile, log)
 	if err != nil {
 		return fmt.Errorf("certificate: %w", err)
