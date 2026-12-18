@@ -59,6 +59,8 @@ message Command {
     KeyRevoke key_revoke = 113;
     KeyImport key_import = 114;
     SeedStore seed_store = 120;
+    SetTexture set_texture = 130;
+    ImportTextures import_textures = 131;
   }
 }
 
@@ -135,6 +137,8 @@ message RegisterUser {
   string cert_hash = 1;
   string name = 2;
   string comment = 3;
+  // The avatar the session had before registering, kept by the registration (ADR-0041).
+  bytes texture = 4;
 }
 
 // Unset fields stay as they are.
@@ -427,4 +431,21 @@ message KeyImport {
 // when the store holds anything beyond the root channel, or the file is not a store.
 message SeedStore {
   bytes store = 1;
+}
+
+// A registered user's avatar (ADR-0041, spec/rules/mumble-textures.md): the image bytes as the client sent them;
+// empty removes it. The node that took the request checked the size and who may.
+message SetTexture {
+  uint32 user_id = 1;
+  bytes texture = 2;
+}
+
+// The avatars of a Murmur database, once, into a store without any (ADR-0041). Users not registered here are skipped.
+message ImportTextures {
+  repeated UserTexture textures = 1;
+}
+
+message UserTexture {
+  uint32 user_id = 1;
+  bytes texture = 2;
 }

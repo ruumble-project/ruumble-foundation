@@ -2,6 +2,7 @@ package murmur
 
 import (
 	"bytes"
+	"compress/zlib"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -10,6 +11,7 @@ import (
 	"crypto/x509/pkix"
 	"database/sql"
 	"encoding/pem"
+	"io"
 	"math/big"
 	"path/filepath"
 	"strings"
@@ -91,7 +93,7 @@ func TestReadMurmur15(t *testing.T) {
 		t.Errorf("bob %+v", u)
 	}
 	dropped := strings.Join(rep.Dropped, "\n")
-	for _, want := range []string{"SuperUser", "pw-only", "ACL entry on channel 1 for user 0", "member 0 of group", "channel listeners", "1 avatars"} {
+	for _, want := range []string{"SuperUser", "pw-only", "ACL entry on channel 1 for user 0", "member 0 of group", "channel listeners", "1 avatars: they come over with -import-textures"} {
 		if !strings.Contains(dropped, want) {
 			t.Errorf("report does not mention %q:\n%s", want, dropped)
 		}
@@ -169,5 +171,66 @@ func TestTLSFromMurmur(t *testing.T) {
 	}
 	if _, _, err := TLS(fixtureDB(t)); err == nil {
 		t.Error("a database without certificate gave one")
+	}
+}
+
+// Avatars come over separately (ADR-0041, spec/rules/mumble-textures.md 5.3): as stored, a raw legacy image
+// compressed as Murmur serves it, none for SuperUser or NULL; into a store without avatars only, kept by user id.
+func TestTextures(t *testing.T) {
+	path := fixtureDB(t)
+	db, _ := sql.Open("sqlite", path)
+	legacy := make([]byte, legacyTextureSize)
+	legacy[0] = 9
+	if _, err := db.Exec(`INSERT INTO users (server_id, user_id, name, texture) VALUES (1, 3, 'old', ?), (1, 4, 'empty', X'')`, legacy); err != nil {
+		t.Fatal(err)
+	}
+	db.Exec(`UPDATE users SET texture = X'01' WHERE user_id = 0`)
+	db.Close()
+	tex, err := ReadTextures(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tex) != 2 || tex[0].UserId != 1 || string(tex[0].Texture) != "\x89PNG" || tex[1].UserId != 3 {
+		t.Fatalf("textures %+v", tex)
+	}
+	packed := tex[1].Texture
+	if len(packed) >= legacyTextureSize || packed[0] != 0 || packed[1] != 2 || packed[2] != 0x32 || packed[3] != 0x80 {
+		t.Errorf("legacy avatar not packed as qCompress: %d bytes, %x", len(packed), packed[:4])
+	}
+	zr, err := zlib.NewReader(bytes.NewReader(packed[4:]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(zr)
+	if !bytes.Equal(raw, legacy) {
+		t.Error("the packed legacy avatar does not unpack to the original")
+	}
+
+	imp, _, _ := Read(path)
+	s, err := store.Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Apply(1, &storev1.Command{Command: &storev1.Command_ImportMurmur{ImportMurmur: imp}})
+	cmd := &storev1.Command{Command: &storev1.Command_ImportTextures{ImportTextures: &storev1.ImportTextures{Textures: tex}}}
+	r, err := s.Apply(2, cmd)
+	if err != nil || r.Error != "" || r.Imported != 1 {
+		t.Fatalf("import %+v %v (only bob is registered here)", r, err)
+	}
+	if b, _ := s.Texture(1); string(b) != "\x89PNG" {
+		t.Errorf("bob's avatar %q", b)
+	}
+	if r, _ := s.Apply(3, cmd); r.Error == "" {
+		t.Error("a second avatar import went through")
+	}
+	// Unregistering takes the avatar along; registering keeps the one given.
+	s.Apply(4, &storev1.Command{Command: &storev1.Command_UnregisterUser{UnregisterUser: &storev1.UnregisterUser{UserId: 1}}})
+	if b, _ := s.Texture(1); b != nil {
+		t.Error("the avatar stayed after unregistering")
+	}
+	res, _ := s.Apply(5, &storev1.Command{Command: &storev1.Command_RegisterUser{RegisterUser: &storev1.RegisterUser{CertHash: strings.Repeat("c", 40), Name: "cleo", Texture: []byte("pic")}}})
+	if b, _ := s.Texture(res.UserId); string(b) != "pic" {
+		t.Errorf("registration did not keep the avatar: %q", b)
 	}
 }

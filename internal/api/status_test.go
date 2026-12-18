@@ -14,6 +14,7 @@ import (
 
 	foundationv1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1"
 	"github.com/ruumble-project/ruumble-foundation/gen/ruumble/foundation/v1/foundationv1connect"
+	storev1 "github.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1"
 	"github.com/ruumble-project/ruumble-foundation/internal/consensus"
 	"github.com/ruumble-project/ruumble-foundation/internal/store"
 )
@@ -109,5 +110,26 @@ func TestStatusRefused(t *testing.T) {
 	}
 	if got, err := c.GetStatus(ctx, connect.NewRequest(&foundationv1.GetStatusRequest{Actor: anna})); err != nil || !got.Msg.Position.Minority || got.Msg.View.Current == nil {
 		t.Errorf("reads go on in the minority: %v %v", got, err)
+	}
+}
+
+// GetTexture serves a registered user's avatar from the store (ADR-0041).
+func TestGetTexture(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	local := &consensus.Local{Store: st}
+	ctx := context.Background()
+	res, _ := local.Propose(ctx, &storev1.Command{Command: &storev1.Command_RegisterUser{RegisterUser: &storev1.RegisterUser{CertHash: anna.CertHash, Name: "anna", Texture: []byte("png bytes")}}})
+	hc := dial(t, Config{Live: &fakeLive{snap: &foundationv1.Snapshot{}}, State: local})
+	c := foundationv1connect.NewLiveServiceClient(hc, "http://foundation")
+	r, err := c.GetTexture(ctx, connect.NewRequest(&foundationv1.GetTextureRequest{UserId: res.UserId}))
+	if err != nil || string(r.Msg.Texture) != "png bytes" {
+		t.Fatalf("texture %q %v", r.Msg.GetTexture(), err)
+	}
+	if r, err := c.GetTexture(ctx, connect.NewRequest(&foundationv1.GetTextureRequest{UserId: 99})); err != nil || len(r.Msg.Texture) != 0 {
+		t.Errorf("unknown user: %v %v", r, err)
 	}
 }

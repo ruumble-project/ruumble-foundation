@@ -80,7 +80,14 @@ func registerUser(tx *sql.Tx, c *storev1.RegisterUser) (*storev1.Result, Change,
 	if err != nil {
 		return nil, Change{}, err
 	}
-	return &storev1.Result{UserId: id}, Change{Users: []User{u}}, nil
+	change := Change{Users: []User{u}}
+	if len(c.Texture) > 0 {
+		if err := putTexture(tx, id, c.Texture); err != nil {
+			return nil, Change{}, err
+		}
+		change.Textures = []uint32{id}
+	}
+	return &storev1.Result{UserId: id}, change, nil
 }
 
 func updateUser(tx *sql.Tx, c *storev1.UpdateUser) (*storev1.Result, Change, error) {
@@ -126,7 +133,10 @@ func unregisterUser(tx *sql.Tx, c *storev1.UnregisterUser) (*storev1.Result, Cha
 	if err := forgetUser(tx, c.UserId); err != nil {
 		return nil, Change{}, err
 	}
-	return &storev1.Result{}, Change{UsersRemoved: []uint32{c.UserId}, ACL: true}, nil
+	if err := putTexture(tx, c.UserId, nil); err != nil {
+		return nil, Change{}, err
+	}
+	return &storev1.Result{}, Change{UsersRemoved: []uint32{c.UserId}, ACL: true, Textures: []uint32{c.UserId}}, nil
 }
 
 func user(q querier, where string, arg any) (User, error) {

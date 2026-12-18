@@ -77,6 +77,8 @@ type Command struct {
 	//	*Command_KeyRevoke
 	//	*Command_KeyImport
 	//	*Command_SeedStore
+	//	*Command_SetTexture
+	//	*Command_ImportTextures
 	Command       isCommand_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -518,6 +520,24 @@ func (x *Command) GetSeedStore() *SeedStore {
 	return nil
 }
 
+func (x *Command) GetSetTexture() *SetTexture {
+	if x != nil {
+		if x, ok := x.Command.(*Command_SetTexture); ok {
+			return x.SetTexture
+		}
+	}
+	return nil
+}
+
+func (x *Command) GetImportTextures() *ImportTextures {
+	if x != nil {
+		if x, ok := x.Command.(*Command_ImportTextures); ok {
+			return x.ImportTextures
+		}
+	}
+	return nil
+}
+
 type isCommand_Command interface {
 	isCommand_Command()
 }
@@ -690,6 +710,14 @@ type Command_SeedStore struct {
 	SeedStore *SeedStore `protobuf:"bytes,120,opt,name=seed_store,json=seedStore,proto3,oneof"`
 }
 
+type Command_SetTexture struct {
+	SetTexture *SetTexture `protobuf:"bytes,130,opt,name=set_texture,json=setTexture,proto3,oneof"`
+}
+
+type Command_ImportTextures struct {
+	ImportTextures *ImportTextures `protobuf:"bytes,131,opt,name=import_textures,json=importTextures,proto3,oneof"`
+}
+
 func (*Command_CreateChannel) isCommand_Command() {}
 
 func (*Command_UpdateChannel) isCommand_Command() {}
@@ -773,6 +801,10 @@ func (*Command_KeyRevoke) isCommand_Command() {}
 func (*Command_KeyImport) isCommand_Command() {}
 
 func (*Command_SeedStore) isCommand_Command() {}
+
+func (*Command_SetTexture) isCommand_Command() {}
+
+func (*Command_ImportTextures) isCommand_Command() {}
 
 // Who asked. Permission was checked by the node that took the request (ADR-0035: the -admins file until ACLs).
 type Actor struct {
@@ -1320,10 +1352,12 @@ func (x *RemoveChannel) GetChannelId() uint32 {
 
 // Registers a certificate under a name (ADR-0036). The user id is the next free number.
 type RegisterUser struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CertHash      string                 `protobuf:"bytes,1,opt,name=cert_hash,json=certHash,proto3" json:"cert_hash,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Comment       string                 `protobuf:"bytes,3,opt,name=comment,proto3" json:"comment,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	CertHash string                 `protobuf:"bytes,1,opt,name=cert_hash,json=certHash,proto3" json:"cert_hash,omitempty"`
+	Name     string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Comment  string                 `protobuf:"bytes,3,opt,name=comment,proto3" json:"comment,omitempty"`
+	// The avatar the session had before registering, kept by the registration (ADR-0041).
+	Texture       []byte `protobuf:"bytes,4,opt,name=texture,proto3" json:"texture,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1377,6 +1411,13 @@ func (x *RegisterUser) GetComment() string {
 		return x.Comment
 	}
 	return ""
+}
+
+func (x *RegisterUser) GetTexture() []byte {
+	if x != nil {
+		return x.Texture
+	}
+	return nil
 }
 
 // Unset fields stay as they are.
@@ -3861,11 +3902,162 @@ func (x *SeedStore) GetStore() []byte {
 	return nil
 }
 
+// A registered user's avatar (ADR-0041, spec/rules/mumble-textures.md): the image bytes as the client sent them;
+// empty removes it. The node that took the request checked the size and who may.
+type SetTexture struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        uint32                 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Texture       []byte                 `protobuf:"bytes,2,opt,name=texture,proto3" json:"texture,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTexture) Reset() {
+	*x = SetTexture{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTexture) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTexture) ProtoMessage() {}
+
+func (x *SetTexture) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTexture.ProtoReflect.Descriptor instead.
+func (*SetTexture) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *SetTexture) GetUserId() uint32 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *SetTexture) GetTexture() []byte {
+	if x != nil {
+		return x.Texture
+	}
+	return nil
+}
+
+// The avatars of a Murmur database, once, into a store without any (ADR-0041). Users not registered here are skipped.
+type ImportTextures struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Textures      []*UserTexture         `protobuf:"bytes,1,rep,name=textures,proto3" json:"textures,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportTextures) Reset() {
+	*x = ImportTextures{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportTextures) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportTextures) ProtoMessage() {}
+
+func (x *ImportTextures) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportTextures.ProtoReflect.Descriptor instead.
+func (*ImportTextures) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *ImportTextures) GetTextures() []*UserTexture {
+	if x != nil {
+		return x.Textures
+	}
+	return nil
+}
+
+type UserTexture struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        uint32                 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Texture       []byte                 `protobuf:"bytes,2,opt,name=texture,proto3" json:"texture,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserTexture) Reset() {
+	*x = UserTexture{}
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserTexture) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserTexture) ProtoMessage() {}
+
+func (x *UserTexture) ProtoReflect() protoreflect.Message {
+	mi := &file_ruumble_store_v1_store_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserTexture.ProtoReflect.Descriptor instead.
+func (*UserTexture) Descriptor() ([]byte, []int) {
+	return file_ruumble_store_v1_store_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *UserTexture) GetUserId() uint32 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *UserTexture) GetTexture() []byte {
+	if x != nil {
+		return x.Texture
+	}
+	return nil
+}
+
 var File_ruumble_store_v1_store_proto protoreflect.FileDescriptor
 
 const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
-	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\x1a!ruumble/foundation/v1/board.proto\x1a'ruumble/foundation/v1/maintenance.proto\x1a#ruumble/foundation/v1/pairing.proto\x1a%ruumble/foundation/v1/taskboard.proto\"\x87\x17\n" +
+	"\x1cruumble/store/v1/store.proto\x12\x10ruumble.store.v1\x1a!ruumble/foundation/v1/board.proto\x1a'ruumble/foundation/v1/maintenance.proto\x1a#ruumble/foundation/v1/pairing.proto\x1a%ruumble/foundation/v1/taskboard.proto\"\x97\x18\n" +
 	"\aCommand\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12-\n" +
 	"\x13proposed_at_unix_ms\x18\x02 \x01(\x03R\x10proposedAtUnixMs\x12-\n" +
@@ -3928,7 +4120,10 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\n" +
 	"key_import\x18r \x01(\v2\x1b.ruumble.store.v1.KeyImportH\x00R\tkeyImport\x12<\n" +
 	"\n" +
-	"seed_store\x18x \x01(\v2\x1b.ruumble.store.v1.SeedStoreH\x00R\tseedStoreB\t\n" +
+	"seed_store\x18x \x01(\v2\x1b.ruumble.store.v1.SeedStoreH\x00R\tseedStore\x12@\n" +
+	"\vset_texture\x18\x82\x01 \x01(\v2\x1c.ruumble.store.v1.SetTextureH\x00R\n" +
+	"setTexture\x12L\n" +
+	"\x0fimport_textures\x18\x83\x01 \x01(\v2 .ruumble.store.v1.ImportTexturesH\x00R\x0eimportTexturesB\t\n" +
 	"\acommand\"R\n" +
 	"\x05Actor\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x18\n" +
@@ -3985,11 +4180,12 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"_max_users\".\n" +
 	"\rRemoveChannel\x12\x1d\n" +
 	"\n" +
-	"channel_id\x18\x01 \x01(\rR\tchannelId\"Y\n" +
+	"channel_id\x18\x01 \x01(\rR\tchannelId\"s\n" +
 	"\fRegisterUser\x12\x1b\n" +
 	"\tcert_hash\x18\x01 \x01(\tR\bcertHash\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
-	"\acomment\x18\x03 \x01(\tR\acomment\"\xf1\x01\n" +
+	"\acomment\x18\x03 \x01(\tR\acomment\x12\x18\n" +
+	"\atexture\x18\x04 \x01(\fR\atexture\"\xf1\x01\n" +
 	"\n" +
 	"UpdateUser\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\rR\x06userId\x12\x17\n" +
@@ -4172,7 +4368,16 @@ const file_ruumble_store_v1_store_proto_rawDesc = "" +
 	"\tKeyImport\x126\n" +
 	"\x04keys\x18\x01 \x03(\v2\".ruumble.foundation.v1.ImportedKeyR\x04keys\"!\n" +
 	"\tSeedStore\x12\x14\n" +
-	"\x05store\x18\x01 \x01(\fR\x05storeB\xd0\x01\n" +
+	"\x05store\x18\x01 \x01(\fR\x05store\"?\n" +
+	"\n" +
+	"SetTexture\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\rR\x06userId\x12\x18\n" +
+	"\atexture\x18\x02 \x01(\fR\atexture\"K\n" +
+	"\x0eImportTextures\x129\n" +
+	"\btextures\x18\x01 \x03(\v2\x1d.ruumble.store.v1.UserTextureR\btextures\"@\n" +
+	"\vUserTexture\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\rR\x06userId\x12\x18\n" +
+	"\atexture\x18\x02 \x01(\fR\atextureB\xd0\x01\n" +
 	"\x14com.ruumble.store.v1B\n" +
 	"StoreProtoP\x01ZJgithub.com/ruumble-project/ruumble-foundation/gen/ruumble/store/v1;storev1\xa2\x02\x03RSX\xaa\x02\x10Ruumble.Store.V1\xca\x02\x10Ruumble\\Store\\V1\xe2\x02\x1cRuumble\\Store\\V1\\GPBMetadata\xea\x02\x12Ruumble::Store::V1b\x06proto3"
 
@@ -4188,7 +4393,7 @@ func file_ruumble_store_v1_store_proto_rawDescGZIP() []byte {
 	return file_ruumble_store_v1_store_proto_rawDescData
 }
 
-var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_ruumble_store_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_ruumble_store_v1_store_proto_goTypes = []any{
 	(*Command)(nil),             // 0: ruumble.store.v1.Command
 	(*Actor)(nil),               // 1: ruumble.store.v1.Actor
@@ -4242,16 +4447,19 @@ var file_ruumble_store_v1_store_proto_goTypes = []any{
 	(*KeyRevoke)(nil),           // 49: ruumble.store.v1.KeyRevoke
 	(*KeyImport)(nil),           // 50: ruumble.store.v1.KeyImport
 	(*SeedStore)(nil),           // 51: ruumble.store.v1.SeedStore
-	(*v1.TaskRequest)(nil),      // 52: ruumble.foundation.v1.TaskRequest
-	(*v1.Post)(nil),             // 53: ruumble.foundation.v1.Post
-	(*v1.DeviceKey)(nil),        // 54: ruumble.foundation.v1.DeviceKey
-	(v1.TaskAction)(0),          // 55: ruumble.foundation.v1.TaskAction
-	(*v1.Person)(nil),           // 56: ruumble.foundation.v1.Person
-	(v1.ThanksMotif)(0),         // 57: ruumble.foundation.v1.ThanksMotif
-	(*v1.BuildingSettings)(nil), // 58: ruumble.foundation.v1.BuildingSettings
-	(*v1.ChannelStats)(nil),     // 59: ruumble.foundation.v1.ChannelStats
-	(*v1.ForgottenProject)(nil), // 60: ruumble.foundation.v1.ForgottenProject
-	(*v1.ImportedKey)(nil),      // 61: ruumble.foundation.v1.ImportedKey
+	(*SetTexture)(nil),          // 52: ruumble.store.v1.SetTexture
+	(*ImportTextures)(nil),      // 53: ruumble.store.v1.ImportTextures
+	(*UserTexture)(nil),         // 54: ruumble.store.v1.UserTexture
+	(*v1.TaskRequest)(nil),      // 55: ruumble.foundation.v1.TaskRequest
+	(*v1.Post)(nil),             // 56: ruumble.foundation.v1.Post
+	(*v1.DeviceKey)(nil),        // 57: ruumble.foundation.v1.DeviceKey
+	(v1.TaskAction)(0),          // 58: ruumble.foundation.v1.TaskAction
+	(*v1.Person)(nil),           // 59: ruumble.foundation.v1.Person
+	(v1.ThanksMotif)(0),         // 60: ruumble.foundation.v1.ThanksMotif
+	(*v1.BuildingSettings)(nil), // 61: ruumble.foundation.v1.BuildingSettings
+	(*v1.ChannelStats)(nil),     // 62: ruumble.foundation.v1.ChannelStats
+	(*v1.ForgottenProject)(nil), // 63: ruumble.foundation.v1.ForgottenProject
+	(*v1.ImportedKey)(nil),      // 64: ruumble.foundation.v1.ImportedKey
 }
 var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	1,  // 0: ruumble.store.v1.Command.actor:type_name -> ruumble.store.v1.Actor
@@ -4297,42 +4505,45 @@ var file_ruumble_store_v1_store_proto_depIdxs = []int32{
 	49, // 40: ruumble.store.v1.Command.key_revoke:type_name -> ruumble.store.v1.KeyRevoke
 	50, // 41: ruumble.store.v1.Command.key_import:type_name -> ruumble.store.v1.KeyImport
 	51, // 42: ruumble.store.v1.Command.seed_store:type_name -> ruumble.store.v1.SeedStore
-	3,  // 43: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
-	4,  // 44: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 45: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
-	11, // 46: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
-	11, // 47: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
-	15, // 48: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
-	16, // 49: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
-	11, // 50: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
-	4,  // 51: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
-	3,  // 52: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
-	52, // 53: ruumble.store.v1.Result.task_request:type_name -> ruumble.foundation.v1.TaskRequest
-	53, // 54: ruumble.store.v1.Result.post:type_name -> ruumble.foundation.v1.Post
-	54, // 55: ruumble.store.v1.Result.keys:type_name -> ruumble.foundation.v1.DeviceKey
-	22, // 56: ruumble.store.v1.SetEquipment.equipment:type_name -> ruumble.store.v1.Equipment
-	22, // 57: ruumble.store.v1.ChannelEquipment.equipment:type_name -> ruumble.store.v1.Equipment
-	23, // 58: ruumble.store.v1.ImportEquipment.channels:type_name -> ruumble.store.v1.ChannelEquipment
-	52, // 59: ruumble.store.v1.TaskAsk.request:type_name -> ruumble.foundation.v1.TaskRequest
-	55, // 60: ruumble.store.v1.TaskAct.action:type_name -> ruumble.foundation.v1.TaskAction
-	56, // 61: ruumble.store.v1.TaskAct.actor:type_name -> ruumble.foundation.v1.Person
-	56, // 62: ruumble.store.v1.TaskThank.actor:type_name -> ruumble.foundation.v1.Person
-	57, // 63: ruumble.store.v1.TaskThank.motif:type_name -> ruumble.foundation.v1.ThanksMotif
-	52, // 64: ruumble.store.v1.TaskImport.requests:type_name -> ruumble.foundation.v1.TaskRequest
-	53, // 65: ruumble.store.v1.BoardPost.post:type_name -> ruumble.foundation.v1.Post
-	56, // 66: ruumble.store.v1.BoardReact.person:type_name -> ruumble.foundation.v1.Person
-	58, // 67: ruumble.store.v1.SetBuildingSettings.settings:type_name -> ruumble.foundation.v1.BuildingSettings
-	53, // 68: ruumble.store.v1.BoardImport.posts:type_name -> ruumble.foundation.v1.Post
-	35, // 69: ruumble.store.v1.BoardImport.pins:type_name -> ruumble.store.v1.BoardPin
-	59, // 70: ruumble.store.v1.BoardImport.gone:type_name -> ruumble.foundation.v1.ChannelStats
-	60, // 71: ruumble.store.v1.BoardImport.forgotten:type_name -> ruumble.foundation.v1.ForgottenProject
-	58, // 72: ruumble.store.v1.BoardImport.settings:type_name -> ruumble.foundation.v1.BuildingSettings
-	61, // 73: ruumble.store.v1.KeyImport.keys:type_name -> ruumble.foundation.v1.ImportedKey
-	74, // [74:74] is the sub-list for method output_type
-	74, // [74:74] is the sub-list for method input_type
-	74, // [74:74] is the sub-list for extension type_name
-	74, // [74:74] is the sub-list for extension extendee
-	0,  // [0:74] is the sub-list for field type_name
+	52, // 43: ruumble.store.v1.Command.set_texture:type_name -> ruumble.store.v1.SetTexture
+	53, // 44: ruumble.store.v1.Command.import_textures:type_name -> ruumble.store.v1.ImportTextures
+	3,  // 45: ruumble.store.v1.CreateChannel.creator_entry:type_name -> ruumble.store.v1.ACLEntry
+	4,  // 46: ruumble.store.v1.SetACL.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 47: ruumble.store.v1.SetACL.acls:type_name -> ruumble.store.v1.ACLEntry
+	11, // 48: ruumble.store.v1.SetBans.bans:type_name -> ruumble.store.v1.Ban
+	11, // 49: ruumble.store.v1.AddBan.ban:type_name -> ruumble.store.v1.Ban
+	15, // 50: ruumble.store.v1.ImportMurmur.channels:type_name -> ruumble.store.v1.ImportedChannel
+	16, // 51: ruumble.store.v1.ImportMurmur.users:type_name -> ruumble.store.v1.ImportedUser
+	11, // 52: ruumble.store.v1.ImportMurmur.bans:type_name -> ruumble.store.v1.Ban
+	4,  // 53: ruumble.store.v1.ImportedChannel.groups:type_name -> ruumble.store.v1.ACLGroup
+	3,  // 54: ruumble.store.v1.ImportedChannel.acls:type_name -> ruumble.store.v1.ACLEntry
+	55, // 55: ruumble.store.v1.Result.task_request:type_name -> ruumble.foundation.v1.TaskRequest
+	56, // 56: ruumble.store.v1.Result.post:type_name -> ruumble.foundation.v1.Post
+	57, // 57: ruumble.store.v1.Result.keys:type_name -> ruumble.foundation.v1.DeviceKey
+	22, // 58: ruumble.store.v1.SetEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	22, // 59: ruumble.store.v1.ChannelEquipment.equipment:type_name -> ruumble.store.v1.Equipment
+	23, // 60: ruumble.store.v1.ImportEquipment.channels:type_name -> ruumble.store.v1.ChannelEquipment
+	55, // 61: ruumble.store.v1.TaskAsk.request:type_name -> ruumble.foundation.v1.TaskRequest
+	58, // 62: ruumble.store.v1.TaskAct.action:type_name -> ruumble.foundation.v1.TaskAction
+	59, // 63: ruumble.store.v1.TaskAct.actor:type_name -> ruumble.foundation.v1.Person
+	59, // 64: ruumble.store.v1.TaskThank.actor:type_name -> ruumble.foundation.v1.Person
+	60, // 65: ruumble.store.v1.TaskThank.motif:type_name -> ruumble.foundation.v1.ThanksMotif
+	55, // 66: ruumble.store.v1.TaskImport.requests:type_name -> ruumble.foundation.v1.TaskRequest
+	56, // 67: ruumble.store.v1.BoardPost.post:type_name -> ruumble.foundation.v1.Post
+	59, // 68: ruumble.store.v1.BoardReact.person:type_name -> ruumble.foundation.v1.Person
+	61, // 69: ruumble.store.v1.SetBuildingSettings.settings:type_name -> ruumble.foundation.v1.BuildingSettings
+	56, // 70: ruumble.store.v1.BoardImport.posts:type_name -> ruumble.foundation.v1.Post
+	35, // 71: ruumble.store.v1.BoardImport.pins:type_name -> ruumble.store.v1.BoardPin
+	62, // 72: ruumble.store.v1.BoardImport.gone:type_name -> ruumble.foundation.v1.ChannelStats
+	63, // 73: ruumble.store.v1.BoardImport.forgotten:type_name -> ruumble.foundation.v1.ForgottenProject
+	61, // 74: ruumble.store.v1.BoardImport.settings:type_name -> ruumble.foundation.v1.BuildingSettings
+	64, // 75: ruumble.store.v1.KeyImport.keys:type_name -> ruumble.foundation.v1.ImportedKey
+	54, // 76: ruumble.store.v1.ImportTextures.textures:type_name -> ruumble.store.v1.UserTexture
+	77, // [77:77] is the sub-list for method output_type
+	77, // [77:77] is the sub-list for method input_type
+	77, // [77:77] is the sub-list for extension type_name
+	77, // [77:77] is the sub-list for extension extendee
+	0,  // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_ruumble_store_v1_store_proto_init() }
@@ -4383,6 +4594,8 @@ func file_ruumble_store_v1_store_proto_init() {
 		(*Command_KeyRevoke)(nil),
 		(*Command_KeyImport)(nil),
 		(*Command_SeedStore)(nil),
+		(*Command_SetTexture)(nil),
+		(*Command_ImportTextures)(nil),
 	}
 	file_ruumble_store_v1_store_proto_msgTypes[2].OneofWrappers = []any{}
 	file_ruumble_store_v1_store_proto_msgTypes[6].OneofWrappers = []any{}
@@ -4394,7 +4607,7 @@ func file_ruumble_store_v1_store_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ruumble_store_v1_store_proto_rawDesc), len(file_ruumble_store_v1_store_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   52,
+			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

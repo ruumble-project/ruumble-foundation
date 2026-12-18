@@ -35,6 +35,8 @@ type State interface {
 	Tasks() ([]*foundationv1.TaskRequest, error)
 	// Keys of paired browsers (ADR-0038).
 	Keys() ([]store.Key, error)
+	// Textures are the registered users' avatars (ADR-0041).
+	Textures() (map[uint32][]byte, error)
 }
 
 // Mumble's permission bits, as spec/rules/mumble-acl.md Section 2 lists them.
@@ -190,6 +192,11 @@ func (s *Server) StoreChanged(ch store.Change) {
 	}
 	if ch.Keys || ch.Reset {
 		s.loadKeys()
+	}
+	if len(ch.Textures) > 0 {
+		s.texturesChanged(ch.Textures)
+	} else if ch.Reset {
+		s.loadTextures()
 	}
 	for _, e := range ch.TaskEvents {
 		s.taskEvent(e)

@@ -267,7 +267,7 @@ func Read(path string) (*storev1.ImportMurmur, *Report, error) {
 	var textures int
 	db.QueryRow(`SELECT count(*) FROM users WHERE server_id = ? AND texture IS NOT NULL AND length(texture) > 0`, srv).Scan(&textures)
 	if textures > 0 {
-		rep.Dropped = append(rep.Dropped, fmt.Sprintf("%d avatars: they wait for the blob store (ADR-0036)", textures))
+		rep.Dropped = append(rep.Dropped, fmt.Sprintf("%d avatars: they come over with -import-textures (ADR-0041)", textures))
 	}
 	rep.Channels, rep.Users, rep.Bans = len(out.Channels), len(out.Users), len(out.Bans)
 	return out, rep, nil

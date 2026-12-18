@@ -40,6 +40,8 @@ const (
 	LiveServiceWatchProcedure = "/ruumble.foundation.v1.LiveService/Watch"
 	// LiveServiceRelayProcedure is the fully-qualified name of the LiveService's Relay RPC.
 	LiveServiceRelayProcedure = "/ruumble.foundation.v1.LiveService/Relay"
+	// LiveServiceGetTextureProcedure is the fully-qualified name of the LiveService's GetTexture RPC.
+	LiveServiceGetTextureProcedure = "/ruumble.foundation.v1.LiveService/GetTexture"
 )
 
 // LiveServiceClient is a client for the ruumble.foundation.v1.LiveService service.
@@ -48,6 +50,8 @@ type LiveServiceClient interface {
 	Watch(context.Context, *connect.Request[v1.WatchRequest]) (*connect.ServerStreamForClient[v1.WatchResponse], error)
 	// Hands something to be passed on (direct chat, nudge) to the recipient's node, which delivers it on their Watch.
 	Relay(context.Context, *connect.Request[v1.RelayRequest]) (*connect.Response[v1.RelayResponse], error)
+	// The avatar of a registered user (ADR-0041), served by the local node from the store; empty when none.
+	GetTexture(context.Context, *connect.Request[v1.GetTextureRequest]) (*connect.Response[v1.GetTextureResponse], error)
 }
 
 // NewLiveServiceClient constructs a client for the ruumble.foundation.v1.LiveService service. By
@@ -73,13 +77,20 @@ func NewLiveServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(liveServiceMethods.ByName("Relay")),
 			connect.WithClientOptions(opts...),
 		),
+		getTexture: connect.NewClient[v1.GetTextureRequest, v1.GetTextureResponse](
+			httpClient,
+			baseURL+LiveServiceGetTextureProcedure,
+			connect.WithSchema(liveServiceMethods.ByName("GetTexture")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // liveServiceClient implements LiveServiceClient.
 type liveServiceClient struct {
-	watch *connect.Client[v1.WatchRequest, v1.WatchResponse]
-	relay *connect.Client[v1.RelayRequest, v1.RelayResponse]
+	watch      *connect.Client[v1.WatchRequest, v1.WatchResponse]
+	relay      *connect.Client[v1.RelayRequest, v1.RelayResponse]
+	getTexture *connect.Client[v1.GetTextureRequest, v1.GetTextureResponse]
 }
 
 // Watch calls ruumble.foundation.v1.LiveService.Watch.
@@ -92,12 +103,19 @@ func (c *liveServiceClient) Relay(ctx context.Context, req *connect.Request[v1.R
 	return c.relay.CallUnary(ctx, req)
 }
 
+// GetTexture calls ruumble.foundation.v1.LiveService.GetTexture.
+func (c *liveServiceClient) GetTexture(ctx context.Context, req *connect.Request[v1.GetTextureRequest]) (*connect.Response[v1.GetTextureResponse], error) {
+	return c.getTexture.CallUnary(ctx, req)
+}
+
 // LiveServiceHandler is an implementation of the ruumble.foundation.v1.LiveService service.
 type LiveServiceHandler interface {
 	// A snapshot first, then changes, filtered for the actor. Talking only reaches those who can hear (ADR-0005).
 	Watch(context.Context, *connect.Request[v1.WatchRequest], *connect.ServerStream[v1.WatchResponse]) error
 	// Hands something to be passed on (direct chat, nudge) to the recipient's node, which delivers it on their Watch.
 	Relay(context.Context, *connect.Request[v1.RelayRequest]) (*connect.Response[v1.RelayResponse], error)
+	// The avatar of a registered user (ADR-0041), served by the local node from the store; empty when none.
+	GetTexture(context.Context, *connect.Request[v1.GetTextureRequest]) (*connect.Response[v1.GetTextureResponse], error)
 }
 
 // NewLiveServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -119,12 +137,20 @@ func NewLiveServiceHandler(svc LiveServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(liveServiceMethods.ByName("Relay")),
 		connect.WithHandlerOptions(opts...),
 	)
+	liveServiceGetTextureHandler := connect.NewUnaryHandler(
+		LiveServiceGetTextureProcedure,
+		svc.GetTexture,
+		connect.WithSchema(liveServiceMethods.ByName("GetTexture")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/ruumble.foundation.v1.LiveService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LiveServiceWatchProcedure:
 			liveServiceWatchHandler.ServeHTTP(w, r)
 		case LiveServiceRelayProcedure:
 			liveServiceRelayHandler.ServeHTTP(w, r)
+		case LiveServiceGetTextureProcedure:
+			liveServiceGetTextureHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -140,4 +166,8 @@ func (UnimplementedLiveServiceHandler) Watch(context.Context, *connect.Request[v
 
 func (UnimplementedLiveServiceHandler) Relay(context.Context, *connect.Request[v1.RelayRequest]) (*connect.Response[v1.RelayResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ruumble.foundation.v1.LiveService.Relay is not implemented"))
+}
+
+func (UnimplementedLiveServiceHandler) GetTexture(context.Context, *connect.Request[v1.GetTextureRequest]) (*connect.Response[v1.GetTextureResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ruumble.foundation.v1.LiveService.GetTexture is not implemented"))
 }

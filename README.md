@@ -88,7 +88,7 @@ root; a one-time import of the service's `tokens.json`). In a cluster, every nod
 refer to: it fetches what it lacks from a peer over the interconnect (`STREAM_KIND_BLOB`), after every board change,
 every 10 minutes and when the service asks for a file it does not hold yet; arbiters hold no files. A node without a majority, or one that is stopping, closes its client port, so Mumble clients are refused at once
 and try the next address of the SRV record. SIGTERM stops a node in order: its peers hear it is draining, it hands
-over the Raft lead if it has it, its clients get the `-drain-notice` text and are sent away, then it ends. The client certificate (`-cert`, `-key`) is looked at every minute and taken again when it was renewed.
+over the Raft lead if it has it, its clients get the `-drain-notice` text and are sent away, then it ends. The client certificate (`-cert`, `-key`) is looked at every minute and taken again when it was renewed. Avatars follow `spec/rules/mumble-textures.md` (ADR-0041): a registered user's is kept in the store, so every node has it, an unregistered user's for the session on its node; `-image-message-length` limits them (default 131072 bytes), and `-import-textures murmur.sqlite` takes a Murmur database's avatars over once.
 
 ## Taking over a Murmur server
 

@@ -98,6 +98,8 @@ message UserCommand {
     optional bool priority_speaker = 5;
     // Clearing another user's comment (ResetUserContent, spec/rules/mumble-acl.md 6.10): only "" is sent.
     optional string comment = 6;
+    // Clearing another user's avatar (ResetUserContent, spec/rules/mumble-textures.md 1.3; site office ADR-0041).
+    bool clear_texture = 7;
   }
 
   message Kick {

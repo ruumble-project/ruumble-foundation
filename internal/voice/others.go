@@ -104,6 +104,19 @@ func (s *Server) changeOther(actor *user, st *mumbleproto.UserState) {
 		ch.Mute, ch.Deaf, ch.Suppress, ch.PrioritySpeaker = st.Mute, st.Deaf, st.Suppress, st.PrioritySpeaker
 		act = true
 	}
+	if st.Texture != nil {
+		// spec/rules/mumble-textures.md 1.3: clearing only, with ResetUserContent on the root.
+		if !s.has(actor, store.Root, permResetUserContent) {
+			denied(actor, store.Root, permResetUserContent)
+			return
+		}
+		if len(st.Texture) > 0 {
+			actor.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_TextTooLong.Enum()})
+			return
+		}
+		ch.ClearTexture = true
+		act = true
+	}
 	if st.Comment != nil {
 		// 6.10: clearing only, with ResetUserContent on the root.
 		if !s.has(actor, store.Root, permResetUserContent) {
@@ -188,6 +201,9 @@ func (s *Server) applyCommand(c *nodev1.UserCommand) {
 				out.ChannelId = proto.Uint32(u.channel)
 				changed = true
 			}
+		}
+		if ch.ClearTexture && len(s.textureOf(u).bytes) > 0 {
+			s.setOwnTexture(u, nil, c.ActorSession)
 		}
 		if ch.Comment != nil && u.comment != "" {
 			u.comment = ""

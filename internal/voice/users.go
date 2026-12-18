@@ -34,9 +34,11 @@ func (s *Server) nameOwner(name string) string {
 func (s *Server) register(actor *user, target uint32) {
 	s.mu.Lock()
 	var hash, name, comment string
+	var tex []byte
 	already := false
 	if o := s.users[target]; o != nil {
-		hash, name, comment, already = o.certHash, o.name, o.comment, o.userID != 0
+		// The avatar set before registering is kept (spec/rules/mumble-textures.md 2.5, as 1.6 does).
+		hash, name, comment, already, tex = o.certHash, o.name, o.comment, o.userID != 0, o.texture.bytes
 	} else if r := s.remote[target]; r != nil {
 		hash, name, comment, already = r.s.CertHash, r.s.Name, r.s.Comment, r.s.UserId != nil
 	}
@@ -53,7 +55,7 @@ func (s *Server) register(actor *user, target uint32) {
 	case hash == "":
 		actor.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_MissingCertificate.Enum(), Session: proto.Uint32(target)})
 	default:
-		s.propose(actor, &storev1.Command{Command: &storev1.Command_RegisterUser{RegisterUser: &storev1.RegisterUser{CertHash: hash, Name: name, Comment: comment}}})
+		s.propose(actor, &storev1.Command{Command: &storev1.Command_RegisterUser{RegisterUser: &storev1.RegisterUser{CertHash: hash, Name: name, Comment: comment, Texture: tex}}})
 	}
 }
 

@@ -372,5 +372,9 @@ func (s *Server) remoteState(r *remote) *mumbleproto.UserState {
 	if _, ok := s.channels[r.s.ChannelId]; !ok {
 		st.ChannelId = nil
 	}
+	// Registered users' avatars are in every node's store; guests' stay on their node (ADR-0041).
+	if r.s.UserId != nil {
+		s.textures[r.s.GetUserId()].fill(st, false)
+	}
 	return st
 }

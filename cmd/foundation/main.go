@@ -107,6 +107,8 @@ func serve() error {
 	adminsPath := flag.String("admins", "", "file of certificate hashes that have every permission, one per line")
 	apiSocket := flag.String("api", "", "Unix socket for the service's foundation API (ADR-0031), e.g. /run/ruumble/foundation.sock; without it no API is served")
 	importPath := flag.String("import-murmur", "", "Murmur 1.5 database to take over into a fresh cluster, once")
+	texturesPath := flag.String("import-textures", "", "Murmur 1.5 database whose avatars to take over into a cluster without any, once (ADR-0041)")
+	imageLength := flag.Uint("image-message-length", voice.DefaultImageMessageLength, "largest avatar in bytes, announced to clients as Murmur's imagemessagelength; 0: no limit")
 	seedPath := flag.String("seed", "", "store file (store.db of a node that ran on its own, checkpointed) to take over into a fresh cluster, once (ADR-0039)")
 	debugLog := flag.Bool("debug", false, "log more")
 	drainNotice := flag.String("drain-notice", "This server restarts for maintenance; your client reconnects to another one in a few seconds.", "text message the clients of this node get when it stops on purpose; empty: none")
@@ -160,14 +162,15 @@ func serve() error {
 	}
 	cfg := voice.Config{
 		// Mumble clients present their certificate when asked; its hash identifies them.
-		TLS:            &tls.Config{GetCertificate: clientCert.GetCertificate, MinVersion: tls.VersionTLS12, ClientAuth: tls.RequestClientCert},
-		Welcome:        *welcome,
-		Name:           *name,
-		DefaultChannel: uint32(*defaultChannel),
-		MaxUsers:       uint32(*maxUsers),
-		Password:       password,
-		Log:            log,
-		Admins:         admins,
+		TLS:                &tls.Config{GetCertificate: clientCert.GetCertificate, MinVersion: tls.VersionTLS12, ClientAuth: tls.RequestClientCert},
+		Welcome:            *welcome,
+		Name:               *name,
+		DefaultChannel:     uint32(*defaultChannel),
+		MaxUsers:           uint32(*maxUsers),
+		ImageMessageLength: uint32(*imageLength),
+		Password:           password,
+		Log:                log,
+		Admins:             admins,
 	}
 	if *dataDir == "" {
 		if *clusterPath != "" {
@@ -237,6 +240,13 @@ func serve() error {
 	go housekeeping(ctx, cfg.State, func() bool { return raftNode == nil || raftNode.IsLeader() }, log)
 	if *importPath != "" {
 		go importMurmur(ctx, *importPath, cfg.State, log)
+	}
+	if *texturesPath != "" {
+		textures, err := murmur.ReadTextures(*texturesPath)
+		if err != nil {
+			return err
+		}
+		go importTextures(ctx, textures, cfg.State, log)
 	}
 	if *seedPath != "" {
 		if raftNode == nil {
@@ -545,6 +555,31 @@ func importMurmur(ctx context.Context, path string, state voice.State, log *slog
 			log.Warn("import refused", "reason", res.Error)
 		default:
 			log.Info("import done", "channels", rep.Channels, "users", rep.Users, "groups", rep.Groups, "acl", rep.ACL, "bans", rep.Bans)
+		}
+		return
+	}
+}
+
+// importTextures takes the avatars of a Murmur database into the cluster once a leader is in reach (ADR-0041). A
+// cluster with avatars refuses it, so starting a node with the flag again does nothing.
+func importTextures(ctx context.Context, textures []*storev1.UserTexture, state voice.State, log *slog.Logger) {
+	cmd := &storev1.Command{Command: &storev1.Command_ImportTextures{ImportTextures: &storev1.ImportTextures{Textures: textures}}}
+	for ctx.Err() == nil {
+		pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		res, err := state.Propose(pctx, cmd)
+		cancel()
+		switch {
+		case err != nil:
+			log.Info("avatar import waits for the cluster", "err", err)
+			select {
+			case <-ctx.Done():
+			case <-time.After(2 * time.Second):
+			}
+			continue
+		case res.Error != "":
+			log.Warn("avatar import refused", "reason", res.Error)
+		default:
+			log.Info("avatars imported", "read", len(textures), "imported", res.Imported)
 		}
 		return
 	}

@@ -225,6 +225,18 @@ func (l *live) Watch(ctx context.Context, req *connect.Request[foundationv1.Watc
 }
 
 // Relay is not served yet (ADR-0038: direct chat and nudges come later).
+// GetTexture serves a registered user's avatar from the local store (ADR-0041).
+func (l *live) GetTexture(_ context.Context, req *connect.Request[foundationv1.GetTextureRequest]) (*connect.Response[foundationv1.GetTextureResponse], error) {
+	if l.s.cfg.State == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this node keeps no state"))
+	}
+	b, err := l.s.cfg.State.Texture(req.Msg.GetUserId())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&foundationv1.GetTextureResponse{Texture: b}), nil
+}
+
 func (l *live) Relay(context.Context, *connect.Request[foundationv1.RelayRequest]) (*connect.Response[foundationv1.RelayResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("Relay is not served yet"))
 }

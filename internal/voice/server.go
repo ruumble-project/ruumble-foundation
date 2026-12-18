@@ -87,6 +87,9 @@ type Config struct {
 	DefaultChannel uint32
 	// MaxUsers is the most people connected to the cluster at once (Murmur's users); 0: no limit.
 	MaxUsers uint32
+	// ImageMessageLength limits an avatar in bytes and is announced to clients (spec/rules/mumble-textures.md 4.1);
+	// 0: no limit.
+	ImageMessageLength uint32
 	// Password is the server password (Murmur's serverpassword) that people who are not registered must give;
 	// empty: none (spec/rules/mumble-server-password.md).
 	Password string
@@ -108,7 +111,9 @@ type Server struct {
 	// draining is set once the node prepares to stop: it takes no new clients (ADR-0039, step 3).
 	draining bool
 	// gate is told when minority or draining changes, so ServeGated opens or closes the client port.
-	gate     chan struct{}
+	gate chan struct{}
+	// textures are the registered users' avatars, by user id (textures.go).
+	textures map[uint32]texture
 	channels map[uint32]store.Channel
 	// tree is the channels with their ACLs and groups, for evaluating permissions (ADR-0036).
 	tree acl.Tree
@@ -162,6 +167,7 @@ func New(cfg Config) *Server {
 	s.loadEquipment()
 	s.loadTasks()
 	s.loadKeys()
+	s.loadTextures()
 	return s
 }
 
@@ -290,6 +296,8 @@ type user struct {
 	smute, sdeaf, suppress, priority bool
 	comment                          string
 	addr                             net.IP
+	// texture is the avatar of an unregistered user, for the session; a registered user's is in s.textures.
+	texture texture
 	// kicked is the UserRemove a kicked user's departure announces, with actor and reason.
 	kicked *mumbleproto.UserRemove
 	// listening is the set of channels the user listens to (ADR-0027).
@@ -572,8 +580,11 @@ func (s *Server) join(u *user) bool {
 	for _, c := range s.orderedChannels() {
 		u.send(s.canEnterState(u, c.ID))
 	}
+	// Every user's avatar goes out before ServerSync (spec/rules/mumble-textures.md 3.1).
 	for _, o := range s.users {
-		u.send(o.state())
+		st := o.state()
+		s.textureOf(o).fill(st, false)
+		u.send(st)
 	}
 	for _, r := range s.remote {
 		u.send(s.remoteState(r))
@@ -590,9 +601,10 @@ func (s *Server) join(u *user) bool {
 		MaxUsers:           proto.Uint32(s.cfg.MaxUsers),
 		AllowHtml:          proto.Bool(true),
 		MessageLength:      proto.Uint32(5000),
-		ImageMessageLength: proto.Uint32(131072),
+		ImageMessageLength: proto.Uint32(s.cfg.ImageMessageLength),
 	})
 	st := u.state()
+	s.textureOf(u).fill(st, false)
 	for _, o := range s.users {
 		if o != u {
 			o.send(st)
@@ -714,6 +726,11 @@ func (s *Server) dispatch(u *user, t wire.Type, body []byte) {
 		if proto.Unmarshal(body, &q) == nil {
 			s.queryUsers(u, &q)
 		}
+	case wire.TypeRequestBlob:
+		var rb mumbleproto.RequestBlob
+		if proto.Unmarshal(body, &rb) == nil {
+			s.requestBlob(u, &rb)
+		}
 	case wire.TypeChannelRemove:
 		var rm mumbleproto.ChannelRemove
 		if proto.Unmarshal(body, &rm) == nil {
@@ -735,6 +752,11 @@ func (s *Server) userState(u *user, st *mumbleproto.UserState) {
 		s.register(u, target)
 		return
 	}
+	// An avatar over the limit drops the whole message, for oneself and for others (spec/rules/mumble-textures.md 4.1).
+	if st.Texture != nil && s.tooLarge(st.Texture) {
+		u.send(&mumbleproto.PermissionDenied{Type: mumbleproto.PermissionDenied_TextTooLong.Enum()})
+		return
+	}
 	if st.Session != nil && st.GetSession() != u.session {
 		s.changeOther(u, st)
 		return
@@ -743,6 +765,10 @@ func (s *Server) userState(u *user, st *mumbleproto.UserState) {
 	defer s.mu.Unlock()
 	out := &mumbleproto.UserState{Session: proto.Uint32(u.session), Actor: proto.Uint32(u.session)}
 	changed := false
+	if st.Texture != nil {
+		// Told on its own: a registered user's through the store to every node, an unregistered one's here (1.2).
+		s.setOwnTexture(u, st.Texture, u.session)
+	}
 	if st.SelfDeaf != nil {
 		u.deaf = st.GetSelfDeaf()
 		if u.deaf {

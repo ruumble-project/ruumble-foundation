@@ -79,6 +79,9 @@ func (s *Server) Live() *foundationv1.Snapshot {
 			Status:              status(u.certHash),
 		}
 		if u.userID != 0 {
+			lu.TextureHash = s.textures[u.userID].hexHash()
+		}
+		if u.userID != 0 {
 			lu.UserId = proto.Uint32(u.userID)
 		}
 		snap.Users = append(snap.Users, lu)
@@ -103,6 +106,9 @@ func (s *Server) Live() *foundationv1.Snapshot {
 			Node:                r.node,
 			Permissions:         s.livePerms(rs.Session, ids),
 			Status:              status(rs.CertHash),
+		}
+		if rs.UserId != nil {
+			lu.TextureHash = s.textures[rs.GetUserId()].hexHash()
 		}
 		sort.Slice(lu.ListeningChannelIds, func(i, j int) bool { return lu.ListeningChannelIds[i] < lu.ListeningChannelIds[j] })
 		snap.Users = append(snap.Users, lu)

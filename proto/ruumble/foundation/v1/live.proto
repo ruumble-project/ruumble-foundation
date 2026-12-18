@@ -16,6 +16,18 @@ service LiveService {
   rpc Watch(WatchRequest) returns (stream WatchResponse);
   // Hands something to be passed on (direct chat, nudge) to the recipient's node, which delivers it on their Watch.
   rpc Relay(RelayRequest) returns (RelayResponse);
+  // The avatar of a registered user (ADR-0041), served by the local node from the store; empty when none.
+  rpc GetTexture(GetTextureRequest) returns (GetTextureResponse);
+}
+
+message GetTextureRequest {
+  uint32 user_id = 1;
+}
+
+message GetTextureResponse {
+  // The image file's bytes as the client sent them (PNG, JPEG or GIF; very old avatars may be a compressed raw
+  // image, spec/rules/mumble-textures.md 4.3). Empty: no avatar.
+  bytes texture = 1;
 }
 
 message WatchRequest {
@@ -99,6 +111,8 @@ message User {
   // The status of the person with this certificate (StatusService), unset when none or expired. The node sends a new
   // snapshot when a status expires.
   UserStatus status = 18;
+  // SHA-1 of a registered user's avatar, hex; empty without one or for unregistered users (ADR-0041).
+  string texture_hash = 19;
 }
 
 // What the hub needs to build this person's view (ADR-0038).

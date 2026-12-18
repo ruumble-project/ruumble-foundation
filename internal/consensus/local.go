@@ -68,6 +68,12 @@ func (n *Node) Equipment() (map[uint32]store.Equipment, error)  { return n.store
 func (l *Local) Tasks() ([]*foundationv1.TaskRequest, error) { return l.Store.Tasks() }
 func (n *Node) Tasks() ([]*foundationv1.TaskRequest, error)  { return n.store.Tasks() }
 
+// Textures and Texture read the registered users' avatars (ADR-0041).
+func (l *Local) Textures() (map[uint32][]byte, error) { return l.Store.Textures() }
+func (n *Node) Textures() (map[uint32][]byte, error)  { return n.store.Textures() }
+func (l *Local) Texture(id uint32) ([]byte, error)    { return l.Store.Texture(id) }
+func (n *Node) Texture(id uint32) ([]byte, error)     { return n.store.Texture(id) }
+
 // Keys are the keys of paired browsers (ADR-0038).
 func (l *Local) Keys() ([]store.Key, error) { return l.Store.Keys() }
 func (n *Node) Keys() ([]store.Key, error)  { return n.store.Keys() }
