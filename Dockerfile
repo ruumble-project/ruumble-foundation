@@ -7,7 +7,9 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -o /foundation ./cmd/foundation
+# a release names itself: --build-arg VERSION=0.1.0 (release.yml)
+ARG VERSION=""
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=${VERSION}" -o /foundation ./cmd/foundation
 RUN mkdir -p /out/data /out/run/ruumble
 
 FROM gcr.io/distroless/static-debian12:nonroot

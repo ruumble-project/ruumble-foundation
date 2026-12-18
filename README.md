@@ -122,3 +122,10 @@ not registered, as Murmur does), `bandwidth` stays at Murmur's default of 558000
 | `internal/certs` | TLS certificate, or a throwaway one |
 | `proto/` | Copies of the protocol definitions from the site office's `spec/protocol/`, never edited here; and `ruumble/store/v1/`, the foundation's own log entries |
 | `gen/` | Go code generated from `proto/` by `buf generate`, committed |
+
+## Releases
+
+A release is a tag `v<version>` on `main` matching the newest section of `CHANGELOG.md`; pushing it runs
+`.github/workflows/release.yml`, which builds `ghcr.io/ruumble-project/ruumble-foundation` (linux/amd64 and
+linux/arm64, tags `<version>`, `<major>.<minor>`, `latest`) and creates the GitHub release. `foundation version`
+prints the version of a binary.

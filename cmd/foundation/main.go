@@ -4,6 +4,7 @@
 //	foundation -cluster cluster.json -node 1 -node-cert n.pem -node-key n.key -data /var/lib/ruumble
 //	                                                           a node of a cluster (ADR-0032, ADR-0035)
 //	foundation -cluster cluster.json -node 3 ...                an arbiter, when the cluster file marks node 3 as one
+//	foundation version                                         print the version (a release's number, else the commit)
 //	foundation keygen -cert n.pem -key n.key                   make a node key and print its pin
 //	foundation pin n.pem                                       print the pin of a node certificate
 //	foundation murmur-check murmur.sqlite                      what an import would take over, writing nothing
@@ -60,6 +61,9 @@ import (
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
+		case "version":
+			fmt.Println(build())
+			return
 		case "keygen":
 			exit(keygen(os.Args[2:]))
 			return
@@ -431,7 +435,13 @@ func readAdmins(path string) (map[string]bool, error) {
 	return out, nil
 }
 
+// version is set at build time for releases (-ldflags "-X main.version=0.1.0"); empty otherwise.
+var version = ""
+
 func build() string {
+	if version != "" {
+		return version
+	}
 	if bi, ok := debug.ReadBuildInfo(); ok {
 		for _, s := range bi.Settings {
 			if s.Key == "vcs.revision" {
